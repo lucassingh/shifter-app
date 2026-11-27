@@ -1,0 +1,81 @@
+/* Landing de Bilbao + Bourdichon: siempre en claro, con la paleta de su Instagram. */
+.landing {
+  --l-bone: #f6f3ee;
+  --l-pearl: #ecebe7;
+  --l-paper: #ffffff;
+  --l-ink: #1c1d1f;
+  --l-ink-2: #55575c;
+  --l-taupe: #7a6a55;
+  --l-sand: #b6a893;
+  --l-sand-soft: #e6dfd3;
+  --l-navy: #26323f;
+  --l-skin-1: #f2cbb6;
+  --l-skin-2: #e9a98a;
+  --l-skin-3: #c77a52;
+  --l-line: rgb(28 29 31 / 0.12);
+
+  background: var(--l-bone);
+  color: var(--l-ink);
+  font-family: var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.landing .font-display {
+  font-family: var(--font-display), "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.landing ::selection {
+  background: var(--l-sand-soft);
+}
+
+/* Grano sutil sobre todo el sitio (decorativo). */
+.landing-grain::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.landing .eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--l-taupe);
+}
+
+.landing details > summary {
+  list-style: none;
+}
+.landing details > summary::-webkit-details-marker {
+  display: none;
+}
+.landing details[open] .faq-icon {
+  rotate: 45deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing video {
+    display: none;
+  }
+}
+
+/* Lenis (scroll suave): estilos recomendados por la librería. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* Las secciones reciben el foco al navegar por el menú: sin contorno visible. */
+.landing section[tabindex="-1"]:focus {
+  outline: none;
+}
