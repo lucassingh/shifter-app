@@ -58,10 +58,11 @@ const SURNAMES = [
 
 const EMAIL_DOMAINS = ["gmail.com", "gmail.com", "gmail.com", "hotmail.com", "yahoo.com.ar", "outlook.com"];
 
+/** Pacientes de B+B: muchas prepagas (OSDE, Swiss, Omint) y particulares de estética. */
 const INSURANCE_MIX: (readonly [string, number])[] = [
-  ["osde", 16], ["apross", 13], ["particular", 13], ["swiss-medical", 10], ["omint", 6], ["galeno", 6],
-  ["sancor", 6], ["medife", 5], ["prevencion", 4], ["pami", 3], ["avalian", 3], ["jerarquicos", 3],
-  ["daspu", 3], ["met", 2], ["premed", 2], ["iosfa", 2], ["axesa", 1], ["cpce", 1], ["osapm", 1],
+  ["osde", 22], ["particular", 22], ["swiss-medical", 14], ["omint", 9], ["galeno", 5], ["apross", 5],
+  ["sancor", 4], ["medife", 4], ["prevencion", 3], ["avalian", 2], ["jerarquicos", 2], ["pami", 2],
+  ["daspu", 1], ["met", 1], ["premed", 1], ["iosfa", 1], ["axesa", 1], ["cpce", 1], ["osapm", 1],
 ];
 
 const CHANNEL_MIX: (readonly [Channel, number])[] = [
@@ -135,17 +136,17 @@ export function generatePatients(count: number, today: string, random: Random): 
   const patients: Patient[] = [];
 
   for (let index = 0; index < count; index++) {
-    const sex: Sex = random.chance(0.58) ? "F" : "M";
+    const sex: Sex = random.chance(0.72) ? "F" : "M";
     const firstName = random.pick(sex === "F" ? FEMALE : MALE);
     const lastName = random.chance(0.12)
       ? `${random.pick(SURNAMES)} ${random.pick(SURNAMES)}`
       : random.pick(SURNAMES);
+    // Dermatología y estética: casi todos adultos (el Dr. Bilbao atiende desde los 18).
     const age = random.weighted([
-      [random.int(1, 14), 22],
-      [random.int(15, 17), 5],
-      [random.int(18, 34), 26],
-      [random.int(35, 54), 29],
-      [random.int(55, 85), 18],
+      [random.int(15, 17), 3],
+      [random.int(18, 34), 30],
+      [random.int(35, 54), 42],
+      [random.int(55, 85), 25],
     ] as const);
     const birthYear = Number(today.slice(0, 4)) - age - (random.chance(0.5) ? 1 : 0);
     const birthDate = `${birthYear}-${String(random.int(1, 12)).padStart(2, "0")}-${String(random.int(1, 28)).padStart(2, "0")}`;

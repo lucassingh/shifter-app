@@ -243,7 +243,7 @@ const PLANS = ["OSDE", "Omint", "Swiss Medical", "Particular"];
 
 const FAQ = [
   ["¿Cómo me preparo para el mapeo de lunares?", "Vení sin cremas ni maquillaje en el cuerpo. Si tenés estudios anteriores, traelos para comparar la evolución."],
-  ["¿Atienden a menores?", "La consulta de dermatología clínica con el Dr. Bilbao es para mayores de 18 años. Para chicos, en Consultorios de la Recta hay pediatría y otras especialidades."],
+  ["¿Atienden a menores?", "La consulta de dermatología clínica con el Dr. Bilbao es para mayores de 18 años. Si es para un menor, escribinos y te orientamos."],
   ["¿Cómo reprogramo o cancelo un turno?", "Respondé el recordatorio de WhatsApp con un toque, o escribinos. El lugar se le ofrece a otra persona que lo está esperando."],
   ["¿Qué medios de pago aceptan?", "Efectivo o transferencia. Los tratamientos estéticos se presupuestan en la consulta."],
 ] as const;

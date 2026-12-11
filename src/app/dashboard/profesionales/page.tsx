@@ -34,7 +34,7 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
         description={
           isPatient
             ? "Elegí con quién atenderte, mirá sus coberturas y sacá turno al instante."
-            : "Horarios, coberturas y reglas de atención de los 43 profesionales del centro."
+            : "Horarios, coberturas y reglas de atención del Dr. Bilbao, el mapeo de lunares y la Dra. Bourdichon."
         }
         actions={
           <Button asChild>

@@ -8,7 +8,7 @@ export const siteConfig = {
   name: "Bilbao + Bourdichon",
   tagline: "Gestión de turnos",
   description:
-    "Turnos online, WhatsApp 24/7 y agenda unificada para Bilbao + Bourdichon y Consultorios de la Recta.",
+    "Turnos online, WhatsApp 24/7 y agenda unificada para Bilbao + Bourdichon.",
   /** Sede donde atienden los profesionales. */
   location: "Consultorios de la Recta · Córdoba",
   /** El isotipo es el componente BrandMark (src/components/brand). */

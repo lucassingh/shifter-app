@@ -14,7 +14,7 @@ import type {
 import { businessNowTime, businessToday } from "@/lib/dates";
 import { generateAppointments } from "./data/appointments";
 import { insurancesSeed, professionalsSeed, specialtiesSeed } from "./data/catalog";
-import { buildConversations, buildWaitlist, nextWorkingDate, notificationsSeed } from "./data/inbox";
+import { buildConversations, buildWaitlist, nextWorkingDateAt, notificationsSeed } from "./data/inbox";
 import { buildPatient, createRandom, generatePatients } from "./data/people";
 import { activitySeed, channelsSeed, recordsSeed, statsSeed } from "./fixtures";
 
@@ -79,7 +79,7 @@ function createDb(now = Date.now()): MockDb {
   });
 
   const bilbao = professionals.find((item) => item.id === "bilbao") as Professional;
-  const franciscoDate = nextWorkingDate(bilbao, today, 2);
+  const franciscoDate = nextWorkingDateAt(bilbao, today, 2, "10:15");
   const taken = appointments.findIndex(
     (item) => item.professionalId === "bilbao" && item.date === franciscoDate && item.time === "10:15",
   );

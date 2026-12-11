@@ -26,6 +26,18 @@ export function nextWorkingDate(professional: Professional, today: string, minAh
   return addDays(today, minAhead);
 }
 
+/** Primera fecha desde `today + minAhead` en que el profesional atiende a esa hora. */
+export function nextWorkingDateAt(professional: Professional, today: string, minAhead: number, time: string) {
+  for (let offset = minAhead; offset < minAhead + 21; offset++) {
+    const date = addDays(today, offset);
+    const covers = professional.schedule.some(
+      (item) => item.weekday === weekdayOf(date) && item.from <= time && time < item.to,
+    );
+    if (covers) return date;
+  }
+  return nextWorkingDate(professional, today, minAhead);
+}
+
 type Builder = {
   today: string;
   nowMs: number;
@@ -46,11 +58,12 @@ function timeline(nowMs: number) {
 export function buildConversations({ today, nowMs, professionals }: Builder): Conversation[] {
   const pro = (id: string) => professionals.find((item) => item.id === id) as Professional;
   const msg = timeline(nowMs);
-  const bilbaoDay = nextWorkingDate(pro("bilbao"), today, 2);
-  const bilbaoAlt = nextWorkingDate(pro("bilbao"), addDays(bilbaoDay, 1), 0);
+  // El turno de Francisco es a las 10:15: un día en que el Dr. Bilbao atiende de mañana.
+  const bilbaoDay = nextWorkingDateAt(pro("bilbao"), today, 2, "10:15");
+  const bilbaoAlt = nextWorkingDateAt(pro("bilbao"), addDays(bilbaoDay, 1), 0, "16:30");
   const mapeoDay = nextWorkingDate(pro("mapeo-lunares"), today, 3);
-  const grinblatDay = nextWorkingDate(pro("grinblat"), today, 1);
-  const lunaDay = nextWorkingDate(pro("luna"), "2026-12-01", 0);
+  const bourdichonDay = nextWorkingDate(pro("bourdichon"), today, 1);
+  const bourdichonLater = nextWorkingDate(pro("bourdichon"), addDays(today, 8), 0);
   const at = (minutes: number) => new Date(nowMs - minutes * 60_000).toISOString();
 
   const conversations: Conversation[] = [
@@ -99,24 +112,24 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       ],
     },
     {
-      id: "c-agustin",
-      patientName: "Agustín Romero",
+      id: "c-agustina",
+      patientName: "Agustina Romero",
       phone: "351 702-3381",
       status: "resolved",
-      topic: "Pediatría para mañana",
+      topic: "Depilación láser, de noche",
       unread: 0,
       lastMessageAt: at(60 * 13 + 10),
       firstResponseSeconds: 5,
       messages: [
-        msg(60 * 13 + 14, "patient", "Hola, perdón la hora. Hay turno con pediatra mañana? Mi hijo tiene fiebre desde hoy"),
-        msg(60 * 13 + 13.9, "assistant", "¡Hola Agustín! Lamento que esté con fiebre. Si tiene dificultad para respirar, decaimiento marcado o fiebre muy alta que no baja, consultá a una guardia. Para mañana tengo estos turnos de Pediatría:", {
-          options: [`Dr. Víctor Grinblat · ${chatDate(grinblatDay)} 09:40`, `Dr. Víctor Grinblat · ${chatDate(grinblatDay)} 11:00`, "Otro día"],
+        msg(60 * 13 + 14, "patient", "Hola, perdón la hora! Hacen depilación definitiva? Cuánto sale?"),
+        msg(60 * 13 + 13.9, "assistant", "¡Hola Agustina! Sí, la depilación definitiva se hace con el Láser Vectus. El valor depende de las zonas, así que primero hay una consulta con la Dra. Mercedes Bourdichon, donde se arma el plan de sesiones. Estos son los próximos turnos:", {
+          options: [`Dra. Bourdichon · ${chatDate(bourdichonDay)} 10:30`, `Dra. Bourdichon · ${chatDate(bourdichonDay)} 16:00`, "Otro día"],
         }),
-        msg(60 * 13 + 12, "patient", `Dr. Víctor Grinblat · ${chatDate(grinblatDay)} 09:40`),
-        msg(60 * 13 + 11.9, "assistant", `Reservado ✅ ${chatDate(grinblatDay)} a las 09:40 con el Dr. Víctor Grinblat, por Apross. Llevá la credencial y el DNI del nene. ¡Que se mejore!`, {
-          action: { kind: "booked", label: `Turno reservado · ${chatDate(grinblatDay)} 09:40` },
+        msg(60 * 13 + 12, "patient", `Dra. Bourdichon · ${chatDate(bourdichonDay)} 16:00`),
+        msg(60 * 13 + 11.9, "assistant", `Reservado ✅ ${chatDate(bourdichonDay)} a las 16:00 con la Dra. Mercedes Bourdichon, consulta particular ($60.000). El día anterior te escribo para que confirmes.`, {
+          action: { kind: "booked", label: `Turno reservado · ${chatDate(bourdichonDay)} 16:00` },
         }),
-        msg(60 * 13 + 10, "patient", "Mil gracias!!"),
+        msg(60 * 13 + 10, "patient", "Genial, gracias!!"),
       ],
     },
     {
@@ -155,7 +168,7 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       messages: [
         msg(186, "patient", "Hola! Quiero hacerme el mapeo de lunares y la consulta con el Dr Bilbao el mismo día, tengo OSDE"),
         msg(185.9, "assistant", "¡Hola Lucía! Por obra social, el mapeo y la consulta dermatológica tienen que ser en días distintos (lo pide la cobertura). Te propongo el mapeo primero y la consulta después, así el doctor ya ve los resultados:", {
-          options: [`Mapeo · ${chatDate(mapeoDay)} 09:30`, `Consulta · ${chatDate(nextWorkingDate(pro("bilbao"), addDays(mapeoDay, 1), 0))} 10:00`],
+          options: [`Mapeo · ${chatDate(mapeoDay)} 09:30`, `Consulta · ${chatDate(nextWorkingDateAt(pro("bilbao"), addDays(mapeoDay, 1), 0, "10:00"))} 10:00`],
         }),
         msg(183, "patient", "Perfecto, los dos"),
         msg(182.9, "assistant", "Listo ✅ Te reservé los dos turnos. Para el mapeo vení sin cremas ni maquillaje en el cuerpo.", {
@@ -168,16 +181,16 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       patientName: "Paula Moyano",
       phone: "351 488-2264",
       status: "assistant",
-      topic: "Neurología infantil por Omint",
+      topic: "Consulta para una menor",
       unread: 0,
       lastMessageAt: at(3),
       firstResponseSeconds: 4,
       messages: [
-        msg(5, "patient", "Hola, necesito turno con el Dr Linzoain para mi hija de 16, tenemos Omint"),
-        msg(4.9, "assistant", "¡Hola Paula! Por Omint, el Dr. Javier Linzoain atiende hasta los 14 años. Para tu hija tenés dos opciones: atenderse con él como particular ($40.000) o te muestro neurólogos de adultos que aceptan Omint. ¿Qué preferís?", {
-          options: ["Particular con el Dr. Linzoain", "Ver otros profesionales"],
+        msg(5, "patient", "Hola, necesito turno con el Dr Bilbao para mi hija de 16 por acné, tenemos Omint"),
+        msg(4.9, "assistant", "¡Hola Paula! El Dr. Fernando Bilbao atiende a partir de los 18 años, así que no puedo reservarle a tu hija con él. Si querés, te paso con recepción para que te orienten. ¿El turno es solo para ella?", {
+          options: ["Hablar con recepción", "También quiero uno para mí"],
         }),
-        msg(3, "patient", "Particular con el Dr. Linzoain"),
+        msg(3, "patient", "También quiero uno para mí"),
       ],
     },
     {
@@ -185,17 +198,17 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       patientName: "Valentina Sosa",
       phone: "351 377-9045",
       status: "resolved",
-      topic: "Psicología, paciente nueva",
+      topic: "Skinvive, paciente nueva",
       unread: 0,
       lastMessageAt: at(60 * 26),
       firstResponseSeconds: 4,
       messages: [
-        msg(60 * 26 + 6, "patient", "Hola, quería sacar turno con la Lic. Luna, es mi primera vez"),
-        msg(60 * 26 + 5.9, "assistant", `¡Hola Valentina! La Lic. María Belén Luna recibe pacientes nuevos desde el 1 de diciembre. El primer turno disponible es el ${chatDate(lunaDay)} a las 14:45. ¿Te lo reservo? Si querés, también te anoto en la lista de espera por si se libera algo antes.`, {
+        msg(60 * 26 + 6, "patient", "Hola! Quería hacerme Skinvive con la Dra. Bourdichon, es mi primera vez"),
+        msg(60 * 26 + 5.9, "assistant", `¡Hola Valentina! Para Skinvive primero hay una consulta de evaluación con la Dra. Mercedes Bourdichon ($60.000, que se descuenta si hacés el tratamiento). El primer turno disponible es el ${chatDate(bourdichonLater)} a las 14:30. ¿Te lo reservo? Si querés, también te anoto en la lista de espera por si se libera algo antes.`, {
           options: ["Reservar y anotarme en la lista", "Solo reservar"],
         }),
         msg(60 * 26 + 4, "patient", "Reservar y anotarme en la lista"),
-        msg(60 * 26 + 3.9, "assistant", `Hecho ✅ Turno el ${chatDate(lunaDay)} 14:45 y quedaste en la lista de espera. Si se libera un lugar antes, te escribo para ofrecértelo.`, {
+        msg(60 * 26 + 3.9, "assistant", `Hecho ✅ Turno el ${chatDate(bourdichonLater)} 14:30 y quedaste en la lista de espera. Si se libera un lugar antes, te escribo para ofrecértelo.`, {
           action: { kind: "waitlist", label: "Reservado + lista de espera" },
         }),
       ],
@@ -210,7 +223,7 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       lastMessageAt: at(60 * 3),
       firstResponseSeconds: 2,
       messages: [
-        msg(60 * 3 + 20, "assistant", "Hola Silvina 👋 Te recordamos tu turno de mañana a las 15:20 con la Dra. María Eugenia Soler (Dermatología). ¿Confirmás tu asistencia?", {
+        msg(60 * 3 + 20, "assistant", "Hola Silvina 👋 Te recordamos tu turno de mañana a las 15:30 con la Dra. Mercedes Bourdichon (Medicina Estética). ¿Confirmás tu asistencia?", {
           options: ["Confirmo", "Necesito cambiarlo", "Cancelar"],
         }),
         msg(60 * 3, "patient", "Confirmo"),
@@ -224,16 +237,16 @@ export function buildConversations({ today, nowMs, professionals }: Builder): Co
       patientName: "Hernán Castro",
       phone: "351 721-5583",
       status: "human",
-      topic: "Retirar resultados",
+      topic: "Consulta después de un tratamiento",
       unread: 0,
       lastMessageAt: at(32),
       firstResponseSeconds: 3,
       messages: [
-        msg(40, "patient", "Buen día, ya están los resultados del laboratorio de la semana pasada?"),
-        msg(39.9, "assistant", "¡Hola Hernán! Para consultas sobre resultados te paso con recepción. 🙌", {
+        msg(40, "patient", "Buen día, ayer me hice láser en la cara y hoy tengo la piel bastante roja. Es normal?"),
+        msg(39.9, "assistant", "¡Hola Hernán! Esa consulta la tiene que ver el equipo médico: ya le pasé tu mensaje a recepción para que te contacten. Si tenés dolor fuerte, ampollas o fiebre, consultá a una guardia. 🙌", {
           action: { kind: "handoff", label: "Derivado a recepción" },
         }),
-        msg(32, "staff", "Hola Hernán, sí, ya están. Podés retirarlos de lunes a viernes de 8 a 13 h con tu DNI. ¡Saludos!"),
+        msg(32, "staff", "Hola Hernán, la Dra. Bourdichon ya vio tu mensaje y te llama en unos minutos para ver cómo seguís."),
       ],
     },
   ];
@@ -259,10 +272,10 @@ export function buildWaitlist({
     { professionalId: "mapeo-lunares", preference: "Antes de las vacaciones", daysAgo: 3, status: "waiting" },
     { professionalId: "bourdichon", preference: "Miércoles después de las 15 h", daysAgo: 5, status: "waiting" },
     { professionalId: "bourdichon", preference: "Lo antes posible", daysAgo: 1, status: "waiting" },
-    { professionalId: "luna", preference: "Martes o jueves desde las 17 h", daysAgo: 1, status: "waiting" },
-    { professionalId: "grinblat", preference: "Viernes temprano", daysAgo: 2, status: "booked", kid: true },
-    { professionalId: "linzoain", preference: "Cualquier miércoles", daysAgo: 11, status: "waiting", kid: true },
-    { professionalId: "serra", preference: "Lunes", daysAgo: 3, status: "expired", kid: true },
+    { professionalId: "bourdichon", preference: "Viernes por la tarde", daysAgo: 1, status: "waiting" },
+    { professionalId: "bilbao", preference: "Martes temprano", daysAgo: 2, status: "booked" },
+    { professionalId: "mapeo-lunares", preference: "Cualquier miércoles", daysAgo: 11, status: "waiting" },
+    { professionalId: "bourdichon", preference: "Lunes", daysAgo: 3, status: "expired" },
   ];
 
   return seeds.map((seed, index) => {

@@ -39,7 +39,7 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/dashboa
   const autonomous = all.filter((item) => item.status === "resolved" || item.status === "assistant").length;
 
   const stats = [
-    { icon: Phone, label: "Números de WhatsApp", value: "1", before: "antes 9" },
+    { icon: Phone, label: "Números de WhatsApp", value: "1", before: "antes 3" },
     { icon: Clock3, label: "Primera respuesta", value: formatDuration(4), before: "antes 54 min" },
     { icon: Sparkles, label: "Atención", value: "24/7", before: "antes de 9 a 13 h" },
     { icon: Bot, label: "Resueltas por el asistente", value: `${autonomous} de ${all.length}`, before: "sin intervención" },

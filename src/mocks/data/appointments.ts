@@ -22,7 +22,7 @@ export const FUTURE_DAYS = 28;
 export const NO_SHOW_BY_WEEKS_AGO = [0.06, 0.065, 0.075, 0.09, 0.11, 0.14, 0.17, 0.19];
 export const NO_SHOW_BASELINE = 0.19;
 
-const HIGH_DEMAND = new Set(["bilbao", "mapeo-lunares", "bourdichon", "grinblat", "luna", "serra"]);
+const HIGH_DEMAND = new Set(["bilbao", "mapeo-lunares", "bourdichon"]);
 const PROCEDURE_HEAVY = new Set(["bourdichon", "mapeo-lunares"]);
 
 const CHANNEL_MIX: (readonly [Channel, number])[] = [

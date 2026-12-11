@@ -35,36 +35,35 @@ beforeEach(() => {
   resetDb(NOW);
 });
 
-describe("catálogo real", () => {
-  it("tiene los 43 profesionales, 35 especialidades y 67 coberturas sin duplicados", async () => {
+describe("catálogo de Bilbao + Bourdichon", () => {
+  it("tiene las 3 agendas de B+B, 2 especialidades y 19 coberturas sin duplicados", async () => {
     const pros = await call<ProfessionalSummary[]>("/professionals");
     const specialties = await call<unknown[]>("/specialties");
     const insurances = await call<{ name: string }[]>("/insurances");
 
-    expect(pros.body).toHaveLength(43);
-    expect(specialties.body).toHaveLength(35);
-    expect(insurances.body).toHaveLength(67);
-    expect(new Set(insurances.body.map((item) => item.name)).size).toBe(67);
+    expect(pros.body.map((item) => item.id).sort()).toEqual(["bilbao", "bourdichon", "mapeo-lunares"]);
+    expect(specialties.body).toHaveLength(2);
+    expect(insurances.body).toHaveLength(19);
+    expect(new Set(insurances.body.map((item) => item.name)).size).toBe(19);
   });
 
   it("encuentra una cobertura por su nombre viejo con errores", async () => {
-    const { body } = await call<{ id: string }[]>("/insurances?q=abogafos");
-    expect(body.map((item) => item.id)).toEqual(["caja-abogados"]);
+    const { body } = await call<{ id: string }[]>("/insurances?q=omint sa de serv");
+    expect(body.map((item) => item.id)).toEqual(["omint"]);
   });
 
   it("busca profesionales por especialidad sin acentos", async () => {
     const { body } = await call<ProfessionalSummary[]>("/professionals?q=dermatologia");
-    expect(body.map((item) => item.id)).toEqual(
-      expect.arrayContaining(["bilbao", "marechal", "soler", "mapeo-lunares"]),
-    );
+    expect(body.map((item) => item.id).sort()).toEqual(["bilbao", "mapeo-lunares"]);
   });
 });
 
 describe("turnos generados", () => {
   it("cubre 12 semanas con un volumen realista", () => {
     const { appointments } = getDb();
-    expect(appointments.length).toBeGreaterThan(2500);
-    expect(appointments.length).toBeLessThan(15000);
+    // Tres agendas (Dr. Bilbao, mapeo y Dra. Bourdichon): unos 400 turnos por mes.
+    expect(appointments.length).toBeGreaterThan(800);
+    expect(appointments.length).toBeLessThan(2500);
   });
 
   it("el ausentismo actual está muy por debajo de la línea base", async () => {
@@ -93,13 +92,13 @@ describe("agenda y disponibilidad", () => {
   it("la agenda de hoy trae a quienes atienden los miércoles", async () => {
     const { body } = await call<AgendaDay>("/agenda");
     expect(body.date).toBe("2026-11-25");
-    expect(body.professionals.some((item) => item.id === "azocar")).toBe(true);
+    expect(body.professionals.some((item) => item.id === "bourdichon")).toBe(true);
   });
 
-  it("la Dra. Serra no ofrece turnos los miércoles (atiende sin turno)", async () => {
-    const { body } = await call<AvailabilityDay[]>("/availability?professionalId=serra&days=14");
+  it("la Dra. Bourdichon solo ofrece turnos lunes, miércoles y viernes", async () => {
+    const { body } = await call<AvailabilityDay[]>("/availability?professionalId=bourdichon&days=14");
     expect(body.length).toBeGreaterThan(0);
-    expect(body.every((day) => new Date(`${day.date}T00:00:00Z`).getUTCDay() !== 3)).toBe(true);
+    expect(body.every((day) => [1, 3, 5].includes(new Date(`${day.date}T00:00:00Z`).getUTCDay()))).toBe(true);
   });
 });
 
@@ -112,9 +111,9 @@ describe("reservas con reglas", () => {
   };
 
   it("da de alta al paciente nuevo y reserva en el momento", async () => {
-    const slot = await firstFree("ayup");
+    const slot = await firstFree("bourdichon");
     const { status, body } = await post<CreateAppointmentResult>("/appointments", {
-      professionalId: "ayup",
+      professionalId: "bourdichon",
       ...slot,
       insuranceId: "particular",
       channel: "web",
@@ -160,9 +159,9 @@ describe("reservas con reglas", () => {
   });
 
   it("no deja reservar dos veces el mismo horario", async () => {
-    const slot = await firstFree("lazo");
+    const slot = await firstFree("mapeo-lunares");
     const [first] = getDb().patients.filter((item) => item.age >= 18);
-    const input = { professionalId: "lazo", ...slot, insuranceId: "particular", channel: "reception", patientId: first.id };
+    const input = { professionalId: "mapeo-lunares", ...slot, insuranceId: "particular", channel: "reception", patientId: first.id };
 
     expect((await post("/appointments", input)).status).toBe(201);
     expect((await post("/appointments", input)).status).toBe(409);
@@ -170,12 +169,12 @@ describe("reservas con reglas", () => {
 
   it("valida las reglas antes de reservar", async () => {
     const { body } = await post<RuleCheck[]>("/booking/check", {
-      professionalId: "luna",
+      professionalId: "bilbao",
       date: addDays("2026-11-25", 1),
       insuranceId: "particular",
-      birthDate: "1990-01-01",
+      birthDate: "2012-01-01",
     });
-    expect(body.some((check) => check.kind === "new-patients-from" && check.severity === "block")).toBe(true);
+    expect(body.some((check) => check.kind === "min-age" && check.severity === "block")).toBe(true);
   });
 
   it("al cancelar un turno futuro se le ofrece a la lista de espera", async () => {
