@@ -106,6 +106,9 @@ export type Consultorio = {
 };
 
 export type CentroSeed = {
+  /** Identificador interno y estable del centro (tenant). Nombra su carpeta de marca en /public/centros/<id>/. */
+  id: string;
+  /** URL pública del portal (/<slug>). La administra el superadmin y puede cambiar; el id no. */
   slug: string;
   nombre: string;
   ciudad: string;

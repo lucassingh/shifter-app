@@ -36,6 +36,7 @@ export type PortalItem = {
 export type PortalArea = Area & { cantidad: number; especialidades: string[] };
 
 export type PortalCentro = {
+  id: string;
   slug: string;
   nombre: string;
   ciudad: string;
@@ -120,6 +121,7 @@ export function getPortalCentro(slug: string): PortalCentro | null {
   const deTipo = (tipo: CoberturaTipo) => centro.coberturas.filter((item) => item.tipo === tipo);
 
   return {
+    id: centro.id,
     slug: centro.slug,
     nombre: centro.nombre,
     ciudad: centro.ciudad,

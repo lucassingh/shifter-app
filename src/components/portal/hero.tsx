@@ -1,12 +1,20 @@
 "use client";
 
-import { ArrowRight, CalendarCheck2, ShieldCheck } from "lucide-react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import {
+  animate,
+  cubicBezier,
+  motion,
+  useMotionValue,
+  useScroll,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef } from "react";
-import { useMovimientoReducido } from "./motion";
-import BlurText from "./react-bits/BlurText";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useIntroLista } from "./intro";
+import { EASE, EASE_CORTINA, Titular, useMovimientoReducido } from "./motion";
 import Magnet from "./react-bits/Magnet";
 
 type Props = {
@@ -19,158 +27,289 @@ type Props = {
   totales: { profesionales: number; especialidades: number; coberturas: number };
 };
 
-/** Portada del centro: titular, acciones y la "recta" que cruza la escena. */
+const suave = cubicBezier(0.65, 0, 0.35, 1);
+const entre0y1 = (valor: number) => Math.min(1, Math.max(0, valor));
+
+const ESCRITORIO = "(min-width: 1024px)";
+function suscribirEscritorio(avisar: () => void) {
+  const consulta = window.matchMedia(ESCRITORIO);
+  consulta.addEventListener("change", avisar);
+  return () => consulta.removeEventListener("change", avisar);
+}
+
+/**
+ * "Tus profesionales de siempre, ahora con turno online." → dos líneas
+ * gigantes parejas con lo que va antes de la coma, y el resto abajo.
+ */
+function partirTitulo(titulo: string) {
+  const coma = titulo.indexOf(", ");
+  const principal = coma > 0 ? titulo.slice(0, coma + 1) : titulo;
+  const resto = coma > 0 ? titulo.slice(coma + 2) : "";
+  const palabras = principal.split(" ");
+  let corte = 1;
+  let diferencia = Infinity;
+  for (let index = 1; index < palabras.length; index++) {
+    const izquierda = palabras.slice(0, index).join(" ").length;
+    const derecha = palabras.slice(index).join(" ").length;
+    if (Math.abs(izquierda - derecha) < diferencia) {
+      diferencia = Math.abs(izquierda - derecha);
+      corte = index;
+    }
+  }
+  return { lineas: [palabras.slice(0, corte).join(" "), palabras.slice(corte).join(" ")], resto };
+}
+
+/** Cifra que cuenta de 0 a su valor a medida que avanza `progreso` (0 → 1). */
+function Cuenta({ valor, progreso, sufijo = "" }: { valor: number; progreso: MotionValue<number>; sufijo?: string }) {
+  const texto = useTransform(progreso, (avance) => `${Math.round(avance * valor)}${sufijo}`);
+  return (
+    <>
+      <span className="sr-only">
+        {valor}
+        {sufijo}
+      </span>
+      <motion.span aria-hidden>{texto}</motion.span>
+    </>
+  );
+}
+
+/**
+ * Portada del centro. El titular gigante deja una ranura entre sus dos
+ * partes: la recta. Nace como una línea al terminar el loader y, al
+ * scrollear, se abre hasta ocupar toda la pantalla con la foto del centro.
+ * En celular (y con "reducir movimiento") la foto va como una banda fija.
+ */
 export function PortalHero({ nombre, ciudad, titulo, bajada, sacarTurno, portada, totales }: Props) {
   const reduce = useMovimientoReducido();
-  const ref = useRef<HTMLElement>(null);
-  // Parallax: la foto baja más lento que el texto y el texto se desvanece al salir.
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const fotoY = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
-  const fotoScale = useTransform(scrollYProgress, [0, 1], [1.12, 1.2]);
-  const textoY = useTransform(scrollYProgress, [0, 1], [0, -60]);
-  const textoOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const listo = useIntroLista();
+  const escritorio = useSyncExternalStore(suscribirEscritorio, () => window.matchMedia(ESCRITORIO).matches, () => false);
+  const fijar = !reduce; // en lg, la escena queda fija mientras se abre la recta
+  const animarScroll = fijar && escritorio;
+  const { lineas, resto } = partirTitulo(titulo);
+
+  const pista = useRef<HTMLElement>(null);
+  const escena = useRef<HTMLDivElement>(null);
+  const ranura = useRef<HTMLDivElement>(null);
+
+  const { scrollYProgress } = useScroll({ target: pista, offset: ["start start", "end end"] });
+  const abre = useTransform(scrollYProgress, [0, 0.45], [0, 1], { ease: suave });
+  const fotoEscala = useTransform(scrollYProgress, [0, 0.5], [1.32, 1]);
+  const velo = useTransform(scrollYProgress, [0.2, 0.48], [0, 1]);
+  const textoOpacidad = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
+  const tituloY = useTransform(scrollYProgress, [0, 0.3], ["0vh", "-16vh"]);
+  const pieY = useTransform(scrollYProgress, [0, 0.3], ["0vh", "16vh"]);
+  const sobreOpacidad = useTransform(scrollYProgress, [0.44, 0.6], [0, 1]);
+  const sobreY = useTransform(scrollYProgress, [0.44, 0.62], [56, 0]);
+  const cuenta = useTransform(scrollYProgress, [0.46, 0.74], [0, 1]);
+
+  // Dónde está la ranura dentro de la escena (en px). "medido" vale 1 cuando ya se midió.
+  const arriba = useMotionValue(0);
+  const derecha = useMotionValue(0);
+  const abajo = useMotionValue(0);
+  const izquierda = useMotionValue(0);
+  const alto = useMotionValue(0);
+  const ancho = useMotionValue(0);
+  const medido = useMotionValue(0);
+  useEffect(() => {
+    const caja = escena.current;
+    const hueco = ranura.current;
+    if (!caja || !hueco) return;
+    const medir = () => {
+      const c = caja.getBoundingClientRect();
+      const r = hueco.getBoundingClientRect();
+      arriba.set(r.top - c.top);
+      derecha.set(c.right - r.right);
+      abajo.set(c.bottom - r.bottom);
+      izquierda.set(r.left - c.left);
+      alto.set(r.height);
+      ancho.set(r.width);
+      medido.set(1);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(caja);
+    observador.observe(hueco);
+    return () => observador.disconnect();
+  }, [arriba, derecha, abajo, izquierda, alto, ancho, medido]);
+
+  // Entrada: una línea que se dibuja a lo ancho y después se abre en ranura.
+  const entrada = useMotionValue(0);
+  useEffect(() => {
+    if (!listo) return;
+    const control = animate(entrada, 1, { duration: 1.7, ease: EASE, delay: 0.3 });
+    return () => control.stop();
+  }, [listo, entrada]);
+
+  const recorte = useTransform(
+    [abre, entrada, arriba, derecha, abajo, izquierda, alto, ancho, medido],
+    ([t, e, a, d, b, i, h, w, m]: number[]) => {
+      if (!m) return "inset(50% 50% 50% 50%)";
+      const largo = suave(entre0y1(e / 0.55));
+      const apertura = suave(entre0y1((e - 0.42) / 0.58));
+      const cierreH = (w / 2) * (1 - largo);
+      const cierreV = Math.max(0, h / 2 - 1) * (1 - apertura);
+      const k = 1 - t;
+      return `inset(${(a + cierreV) * k}px ${(d + cierreH) * k}px ${(b + cierreV) * k}px ${(i + cierreH) * k}px round ${(h / 2) * k}px)`;
+    },
+  );
+
+  // Banda de celular: parallax suave de la foto dentro de la banda.
+  const { scrollYProgress: bandaProgreso } = useScroll({ target: ranura, offset: ["start end", "end start"] });
+  const bandaY = useTransform(bandaProgreso, [0, 1], ["-8%", "8%"]);
+
   const datos = [
     { valor: totales.profesionales, label: "profesionales" },
-    { valor: totales.especialidades, label: "especialidades" },
-    { valor: `${Math.floor(totales.coberturas / 10) * 10}+`, label: "coberturas" },
+    { valor: totales.coberturas, label: "coberturas" },
+    { valor: 24, sufijo: " h", label: "para sacar turno online" },
   ];
 
   return (
     <section
-      ref={ref}
+      ref={pista}
       id="inicio"
       tabIndex={-1}
       aria-labelledby="hero-titulo"
-      className="relative isolate -mt-[72px] overflow-hidden pt-[72px] outline-none"
+      className={`relative isolate -mt-[72px] outline-none ${fijar ? "lg:h-[260vh]" : ""}`}
     >
-      {/* Fondo: tinte del centro con dos luces y una grilla muy tenue. */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,var(--centro-tint)_0%,#f7fcfa_62%,#ffffff_100%)]" />
-      <div aria-hidden className="absolute -right-[18%] -top-[30%] -z-10 aspect-square w-[70vw] max-w-[980px] rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.28),transparent)]" />
-      <div aria-hidden className="absolute -left-[20%] top-[40%] -z-10 aspect-square w-[50vw] max-w-[700px] rounded-full bg-[radial-gradient(closest-side,rgb(14_122_99/0.10),transparent)]" />
       <div
-        aria-hidden
-        className="absolute inset-0 -z-10 opacity-[0.5] [background-image:linear-gradient(rgb(14_122_99/0.06)_1px,transparent_1px),linear-gradient(90deg,rgb(14_122_99/0.06)_1px,transparent_1px)] [background-size:64px_64px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]"
-      />
+        ref={escena}
+        className={`relative overflow-hidden ${fijar ? "lg:sticky lg:top-0 lg:h-dvh lg:min-h-[640px]" : ""}`}
+      >
+        {/* Fondo: el tinte del centro, con una luz arriba a la derecha. */}
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,var(--centro-tint)_0%,#f5fbf8_55%,#ffffff_100%)]" />
+        <div aria-hidden className="absolute -right-[15%] -top-[35%] -z-10 aspect-square w-[70vw] max-w-[1000px] rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.24),transparent)]" />
 
-      <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-5 pb-20 pt-12 sm:px-8 md:pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 lg:pb-28">
-        <motion.div style={reduce ? undefined : { y: textoY, opacity: textoOpacity }}>
-          <motion.p
-            initial={reduce ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.7, bounce: 0 }}
-            className="inline-flex items-center gap-2 rounded-full border border-[#bfe5d7] bg-white/70 px-3.5 py-1.5 text-[13.5px] font-medium text-centro-ink backdrop-blur"
-          >
-            <span className="size-1.5 rounded-full bg-centro-accent" aria-hidden />
-            {nombre} · {ciudad}
-          </motion.p>
+        {/* La foto que se abre desde la ranura (solo escritorio). */}
+        {fijar && (
+          <motion.div className="absolute inset-0 z-0 hidden lg:block" style={{ clipPath: recorte }}>
+            <motion.div className="absolute inset-0" style={{ scale: fotoEscala }}>
+              <Image src={portada.src} alt={portada.alt} fill preload sizes="100vw" className="object-cover" />
+            </motion.div>
+            {/* Tinte del centro al 12 % y velo para leer en blanco (manual: velo al 55–70 %). */}
+            <div aria-hidden className="absolute inset-0 bg-centro opacity-[0.12] mix-blend-multiply" />
+            <motion.div
+              aria-hidden
+              style={{ opacity: velo }}
+              className="absolute inset-0 bg-[linear-gradient(180deg,rgb(4_24_19/0.35)_0%,rgb(4_24_19/0.45)_45%,rgb(4_24_19/0.78)_100%)]"
+            />
+            <motion.div style={{ opacity: sobreOpacidad, y: sobreY }} className="absolute inset-x-0 bottom-0">
+              <div className="mx-auto max-w-[1240px] px-8 pb-[9vh] text-white">
+                <p className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,5.4rem)] font-extrabold leading-[0.95] tracking-[-0.045em]">
+                  {totales.especialidades} especialidades bajo un mismo techo.
+                </p>
+                <dl className="mt-10 grid max-w-[900px] grid-cols-3 gap-8 border-t border-white/25 pt-6">
+                  {datos.map((dato) => (
+                    <div key={dato.label} className="flex flex-col-reverse">
+                      <dt className="mt-2 text-[15px] text-white/75">{dato.label}</dt>
+                      <dd className="font-display text-[clamp(2.2rem,3.6vw,3.4rem)] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
+                        <Cuenta valor={dato.valor} progreso={cuenta} sufijo={dato.sufijo} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
 
-          <h1 id="hero-titulo" className="mt-6 font-display text-[clamp(2.6rem,5.2vw,4.3rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-centro-ink">
-            <BlurText as="span" text={titulo} delay={70} animateBy="words" direction="bottom" trigger="load" />
-          </h1>
-
-          <motion.p
-            initial={reduce ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.9, bounce: 0, delay: 0.45 }}
-            className="mt-6 max-w-[54ch] text-[17.5px] leading-relaxed text-[#2f5a4f]"
-          >
-            {bajada}
-          </motion.p>
-
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.9, bounce: 0, delay: 0.6 }}
-            className="mt-9 flex flex-wrap items-center gap-3"
-          >
-            <Magnet padding={60} magnetStrength={4} maxOffset={10}>
-              <Link
-                href={sacarTurno}
-                className="group inline-flex h-[52px] items-center gap-2 rounded-2xl bg-centro px-6 text-[16px] font-semibold text-white shadow-[0_18px_40px_-18px_var(--centro)] transition-colors duration-200 hover:bg-centro-deep active:scale-[0.97]"
-              >
-                Sacar turno
-                <ArrowRight aria-hidden className="size-4 transition-transform duration-300 ease-snappy group-hover:translate-x-1" />
-              </Link>
-            </Magnet>
-            <a
-              href="#profesionales"
-              className="inline-flex h-[52px] items-center rounded-2xl border border-[#bfe5d7] bg-white px-6 text-[16px] font-semibold text-centro-ink transition-colors hover:border-centro hover:bg-centro-tint"
+        <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col px-5 pb-16 pt-[calc(72px+5vh)] sm:px-8 lg:h-full lg:pb-[6vh] lg:pt-[calc(72px+4vh)]">
+          <motion.div style={animarScroll ? { y: tituloY, opacity: textoOpacidad } : undefined}>
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: listo ? 1 : 0 }}
+              transition={{ duration: 0.8, ease: EASE, delay: 0.2 }}
+              className="flex flex-wrap items-baseline gap-x-3 text-[15px] text-ns-ink/70"
             >
-              Ver profesionales
-            </a>
+              <span className="font-display font-bold text-centro">Turnos online</span>
+              <span aria-hidden className="h-px w-8 -translate-y-[0.3em] bg-centro-accent" />
+              <span>
+                {nombre}, {ciudad}
+              </span>
+            </motion.p>
+            <Titular
+              as="h1"
+              id="hero-titulo"
+              activo={listo}
+              delay={0.15}
+              lineas={[lineas[0], <span key="2" className="sm:pl-[14%]">{lineas[1]}</span>]}
+              className="mt-[3vh] font-display text-[clamp(2.9rem,min(9.2vw,15.5vh),9.5rem)] font-extrabold leading-[0.9] tracking-[-0.055em] text-centro-ink"
+            />
           </motion.div>
 
-          <motion.dl
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
-            className="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-[#cdeadd] pt-6"
+          {/* La ranura. En escritorio queda vacía y la foto se ve por el recorte; en celular, banda con la foto. */}
+          <div
+            ref={ranura}
+            className={`relative mt-[4vh] w-full ${fijar ? "h-[32vh] lg:h-auto lg:min-h-[84px] lg:max-h-[200px] lg:flex-1" : "h-[32vh] lg:h-[42vh]"}`}
           >
-            {datos.map((dato) => (
-              <div key={dato.label}>
-                <dt className="sr-only">{dato.label}</dt>
-                <dd>
-                  <span className="block font-display text-[clamp(1.75rem,3vw,2.25rem)] font-extrabold tabular-nums tracking-[-0.03em] text-centro-ink">
-                    {dato.valor}
-                  </span>
-                  <span aria-hidden className="text-[14px] text-[#3f6b5f]">
-                    {dato.label}
-                  </span>
+            <motion.div
+              initial={{ clipPath: "inset(50% 50% 50% 50% round 999px)" }}
+              animate={listo ? { clipPath: "inset(0% 0% 0% 0% round 28px)" } : undefined}
+              transition={reduce ? { duration: 0 } : { duration: 1.5, ease: EASE_CORTINA, delay: 0.35 }}
+              className={`absolute inset-0 overflow-hidden rounded-[28px] ${fijar ? "lg:hidden" : ""}`}
+            >
+              <motion.div className="absolute -inset-y-[10%] inset-x-0" style={{ y: reduce ? 0 : bandaY }}>
+                <Image src={portada.src} alt={portada.alt} fill preload sizes="(min-width: 1024px) 1200px, 100vw" className="object-cover" />
+              </motion.div>
+              <div aria-hidden className="absolute inset-0 bg-centro opacity-[0.12] mix-blend-multiply" />
+            </motion.div>
+          </div>
+
+          <motion.div
+            style={animarScroll ? { y: pieY, opacity: textoOpacidad } : undefined}
+            className="mt-[4vh] grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={listo ? { opacity: 1, y: 0 } : undefined}
+              transition={{ duration: 1, ease: EASE, delay: 0.55 }}
+            >
+              {resto && (
+                <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[1.05] tracking-[-0.035em] text-centro-ink">
+                  {resto}
+                </p>
+              )}
+              <p className="mt-4 max-w-[56ch] text-[17px] leading-relaxed text-[#2f5a4f]">{bajada}</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={listo ? { opacity: 1, y: 0 } : undefined}
+              transition={{ duration: 1, ease: EASE, delay: 0.7 }}
+              className="flex flex-wrap items-center gap-x-8 gap-y-4"
+            >
+              <Magnet padding={70} magnetStrength={3} maxOffset={12}>
+                <Link
+                  href={sacarTurno}
+                  className="group inline-flex h-[60px] items-center gap-3 rounded-2xl bg-centro px-8 font-display text-[17px] font-bold text-white shadow-[0_24px_48px_-20px_rgb(14_122_99/0.65)] transition-[background-color,transform] duration-200 ease-snappy hover:bg-centro-deep active:scale-[0.97]"
+                >
+                  Sacar turno
+                  <ArrowRight aria-hidden className="size-5 transition-transform duration-300 ease-snappy group-hover:translate-x-1" />
+                </Link>
+              </Magnet>
+              <a href="#profesionales" className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-centro-ink">
+                <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_1.5px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 ease-snappy group-hover:bg-[length:0%_1.5px] group-hover:bg-right-bottom">
+                  Ver la cartilla
+                </span>
+                <ArrowDown aria-hidden className="size-4 transition-transform duration-300 ease-snappy group-hover:translate-y-0.5" />
+              </a>
+            </motion.div>
+          </motion.div>
+
+          {/* Cifras en celular (en escritorio aparecen sobre la foto). */}
+          <dl className={`mt-12 grid grid-cols-3 gap-4 border-t border-[#cdeadd] pt-6 ${fijar ? "lg:hidden" : ""}`}>
+            {[
+              { valor: totales.profesionales, label: "profesionales" },
+              { valor: totales.especialidades, label: "especialidades" },
+              { valor: totales.coberturas, label: "coberturas" },
+            ].map((dato) => (
+              <div key={dato.label} className="flex flex-col-reverse">
+                <dt className="mt-1.5 text-[14px] text-[#3f6b5f]">{dato.label}</dt>
+                <dd className="font-display text-[clamp(1.8rem,7vw,2.4rem)] font-extrabold leading-none tracking-[-0.04em] text-centro-ink tabular-nums">
+                  {dato.valor}
                 </dd>
               </div>
             ))}
-          </motion.dl>
-        </motion.div>
-
-        <div className="relative mx-auto w-full max-w-[560px] lg:max-w-none">
-          {/* La recta: cruza la escena por detrás de la foto, como la avenida que le da nombre al centro. */}
-          <motion.div
-            aria-hidden
-            initial={reduce ? false : { scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 1.4, ease: [0.23, 1, 0.32, 1], delay: 0.5 }}
-            className="absolute -left-[12%] top-[58%] h-[3px] w-[124%] origin-left rounded-full bg-[linear-gradient(90deg,transparent,var(--centro-accent)_18%,var(--centro-accent)_82%,transparent)]"
-          />
-
-          <motion.div
-            initial={reduce ? false : { opacity: 0, scale: 0.96, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", duration: 1.1, bounce: 0, delay: 0.15 }}
-            className="relative aspect-[4/4.6] overflow-hidden rounded-[32px] shadow-[0_40px_80px_-40px_rgb(10_58_48/0.55)]"
-          >
-            <motion.div className="absolute inset-0" style={reduce ? undefined : { y: fotoY, scale: fotoScale }}>
-              <Image
-                src={portada.src}
-                alt={portada.alt}
-                fill
-                priority
-                sizes="(min-width: 1024px) 520px, 90vw"
-                className="object-cover object-[60%_center]"
-              />
-            </motion.div>
-            <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_55%,rgb(10_58_48/0.35))]" />
-          </motion.div>
-
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.9, bounce: 0.2, delay: 0.95 }}
-            className="absolute -left-4 bottom-10 w-[min(310px,88%)] rounded-2xl border border-white/70 bg-white/95 p-4 shadow-[0_24px_50px_-24px_rgb(10_58_48/0.5)] backdrop-blur sm:-left-10"
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-centro-tint text-centro">
-                <CalendarCheck2 aria-hidden className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12.5px] font-medium text-[#3f6b5f]">Turno confirmado</p>
-                <p className="truncate font-display text-[15px] font-bold text-centro-ink">Clínica médica · mar 10:30</p>
-              </div>
-            </div>
-            <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-[#55627a]">
-              <ShieldCheck aria-hidden className="size-3.5 text-centro" />
-              Te llegó la confirmación por WhatsApp
-            </p>
-          </motion.div>
+          </dl>
         </div>
       </div>
     </section>

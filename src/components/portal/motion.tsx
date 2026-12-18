@@ -3,6 +3,7 @@
 import Lenis from "lenis";
 import { MotionConfig, motion } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
+import { cn } from "@/lib/utils";
 
 const REDUCIR = "(prefers-reduced-motion: reduce)";
 
@@ -93,16 +94,83 @@ export function Reveal({
   );
 }
 
-/** Card con microinteracción: se eleva apenas al pasar el mouse. */
-export function HoverLift({ children, className }: { children: React.ReactNode; className?: string }) {
+/** Curva de la marca para entradas: arranca rápido y frena suave. */
+export const EASE = [0.23, 1, 0.32, 1] as const;
+/** Curva para cortinas y máscaras: simétrica, con peso. */
+export const EASE_CORTINA = [0.76, 0, 0.24, 1] as const;
+
+/**
+ * Cabecera editorial de cada sección: número, nombre y un dato, sobre una
+ * línea que se dibuja de izquierda a derecha (la recta, motivo de la marca).
+ */
+export function Indice({
+  numero,
+  titulo,
+  dato,
+  tono = "claro",
+  className,
+}: {
+  numero: string;
+  titulo: string;
+  dato?: string;
+  tono?: "claro" | "oscuro";
+  className?: string;
+}) {
+  const oscuro = tono === "oscuro";
   return (
-    <motion.div
-      className={className}
-      whileHover={{ y: -4 }}
-      whileTap={{ scale: 0.99 }}
-      transition={{ type: "spring", stiffness: 340, damping: 26 }}
-    >
-      {children}
-    </motion.div>
+    <div className={cn("relative flex items-baseline gap-5 pt-4 text-[14.5px]", className)}>
+      <motion.span
+        aria-hidden
+        initial={{ scaleX: 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true, margin: "-6% 0px" }}
+        transition={{ duration: 1.3, ease: EASE }}
+        className={cn("absolute inset-x-0 top-0 h-px origin-left", oscuro ? "bg-white/25" : "bg-[#cfe0d9]")}
+      />
+      <span className={cn("font-display font-bold tabular-nums", oscuro ? "text-centro-accent" : "text-centro")}>{numero}</span>
+      <span className={cn("font-medium", oscuro ? "text-white/85" : "text-ns-ink/75")}>{titulo}</span>
+      {dato && <span className={cn("ml-auto tabular-nums", oscuro ? "text-white/60" : "text-ns-ink/55")}>{dato}</span>}
+    </div>
+  );
+}
+
+/**
+ * Titular que entra línea por línea detrás de una máscara. Cada elemento de
+ * `lineas` es una línea; el texto completo queda en el árbol para lectores.
+ */
+export function Titular({
+  lineas,
+  id,
+  as: Tag = "h2",
+  className,
+  delay = 0,
+  activo,
+}: {
+  lineas: React.ReactNode[];
+  id?: string;
+  as?: "h1" | "h2" | "p";
+  className?: string;
+  delay?: number;
+  /** Si se pasa, la entrada espera a que sea true (por ejemplo, al terminar el loader). */
+  activo?: boolean;
+}) {
+  const controlado = activo !== undefined;
+  return (
+    <Tag id={id} className={className}>
+      {lineas.map((linea, index) => (
+        <span key={index} className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
+          <motion.span
+            className="block will-change-transform"
+            initial={{ y: "108%" }}
+            {...(controlado
+              ? { animate: { y: activo ? "0%" : "108%" } }
+              : { whileInView: { y: "0%" }, viewport: { once: true, margin: "-8% 0px" } })}
+            transition={{ duration: 1.05, ease: EASE, delay: delay + index * 0.09 }}
+          >
+            {linea}
+          </motion.span>
+        </span>
+      ))}
+    </Tag>
   );
 }

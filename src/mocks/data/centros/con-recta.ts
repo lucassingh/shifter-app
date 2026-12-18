@@ -214,7 +214,8 @@ const servicios: ServicioCentro[] = [
 ];
 
 export const conRecta: CentroSeed = {
-  slug: "con-recta",
+  id: "recta",
+  slug: "nodo-recta",
   nombre: "Consultorios de la Recta",
   ciudad: "Córdoba",
   direccion: "Av. Recta Martinoli, Córdoba",
@@ -228,13 +229,13 @@ export const conRecta: CentroSeed = {
     ink: "#0A3A30",
     accent: "#2CC4A0",
     tint: "#E4F6F0",
-    logo: "/centros/con-recta/logo.svg",
-    logoReverso: "/centros/con-recta/logo-reverso.svg",
-    isotipo: "/centros/con-recta/isotipo.svg",
-    favicon: "/centros/con-recta/favicon.svg",
+    logo: "/centros/recta/logo.svg",
+    logoReverso: "/centros/recta/logo-reverso.svg",
+    isotipo: "/centros/recta/isotipo.svg",
+    favicon: "/centros/recta/favicon.svg",
     portada: {
-      src: "/centros/con-recta/fotos/consulta-medica.jpg",
-      alt: "Una médica conversa con su paciente en el consultorio",
+      src: "/centros/recta/fotos/pasillo-clinica.jpg",
+      alt: "Sala de espera luminosa, con plantas y sillones verdes (foto ilustrativa)",
     },
   },
   bienvenida: {

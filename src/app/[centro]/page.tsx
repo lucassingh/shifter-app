@@ -1,9 +1,17 @@
 import { notFound } from "next/navigation";
 import { PortalHero } from "@/components/portal/hero";
-import { Oferta, type OfertaItem } from "@/components/portal/oferta";
-import { ComoFunciona, Coberturas, CtaFinal, WhatsAppConfirmacion, type CoberturaDetalle } from "@/components/portal/secciones";
+import { Oferta, type OfertaArea, type OfertaItem } from "@/components/portal/oferta";
+import {
+  ComoFunciona,
+  Coberturas,
+  CtaFinal,
+  WhatsAppConfirmacion,
+  type CoberturaDetalle,
+  type PasosDatos,
+} from "@/components/portal/secciones";
 import { formatNumber } from "@/lib/format";
 import { getPortalCentro, sacarTurnoHref } from "@/lib/portal/centros";
+import { getInitials } from "@/lib/utils";
 
 // Ver layout: el portal entero depende del centro de la URL.
 export const instant = false;
@@ -42,12 +50,38 @@ export default async function PortalPage({ params }: PageProps<"/[centro]">) {
     };
   });
 
+  // Vista previa de cada especialidad: hasta tres de quienes atienden.
+  const areas: OfertaArea[] = centro.areas.map((area) => ({
+    ...area,
+    destacados: items
+      .filter((item) => item.areaId === area.id)
+      .flatMap((item) => (item.tipo === "servicio" ? item.integrantes : [item.nombre]))
+      .slice(0, 3),
+  }));
+
   // Ejemplo real del centro para el mensaje de WhatsApp.
   const referente = profesionales.find((item) => item.areaId === "clinica-medica") ?? profesionales[0];
   const ejemplo = {
     profesional: referente?.nombre ?? "tu profesional",
     especialidad: referente?.especialidad ?? "consulta",
     consultorio: (referente?.consultorio ?? "consultorio").toLowerCase(),
+  };
+
+  // Mini pantallas de "Cómo sacar turno", con datos del centro.
+  const clinicos = profesionales.filter((item) => item.areaId === "clinica-medica");
+  const coberturaEjemplo =
+    coberturas.find((item) => item.nombre === "OSDE") ?? [...coberturas].sort((a, b) => b.profesionales - a.profesionales)[0];
+  const pasos: PasosDatos = {
+    areas: centro.areas.slice(0, 6).map(({ id, nombre, icono }) => ({ id, nombre, icono })),
+    profesionales: (clinicos.length >= 3 ? clinicos : profesionales).slice(0, 3).map((item) => ({
+      nombre: item.nombre,
+      detalle: `${item.especialidad} · ${item.consultorio}`,
+      iniciales: getInitials(item.nombreOrden.replace(",", "")),
+    })),
+    cobertura: { nombre: coberturaEjemplo?.nombre ?? "Particular", profesionales: coberturaEjemplo?.profesionales ?? 0 },
+    turno: ejemplo,
+    nombreCentro: centro.nombre,
+    isotipo: centro.marca.isotipo,
   };
 
   return (
@@ -62,14 +96,14 @@ export default async function PortalPage({ params }: PageProps<"/[centro]">) {
         totales={centro.totales}
       />
       <Oferta
-        areas={centro.areas}
+        areas={areas}
         items={items}
         coberturas={todas.map(({ id, nombre }) => ({ id, nombre }))}
         datosDeDemo={centro.datosDeDemo}
         totalProfesionales={centro.totales.profesionales}
       />
       <Coberturas coberturas={coberturas} totalProfesionales={profesionales.length} />
-      <ComoFunciona sacarTurno={sacarTurno} />
+      <ComoFunciona sacarTurno={sacarTurno} datos={pasos} />
       <WhatsAppConfirmacion nombreCentro={centro.nombre} isotipo={centro.marca.isotipo} ejemplo={ejemplo} />
       <CtaFinal nombre={centro.nombre} direccion={centro.direccion} whatsapp={centro.whatsapp} sacarTurno={sacarTurno} />
     </>

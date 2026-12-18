@@ -1,35 +1,35 @@
 "use client";
 
-import {
-  ArrowRight,
-  CalendarClock,
-  Check,
-  LayoutGrid,
-  MapPin,
-  MessageCircle,
-  Search,
-  ShieldCheck,
-  UserRound,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, MapPin, Search, X } from "lucide-react";
 import {
   AnimatePresence,
   motion,
+  useMotionValue,
   useMotionValueEvent,
   useScroll,
   useSpring,
   useTransform,
 } from "motion/react";
 import Link from "next/link";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { AreaIcono } from "@/mocks/data/centros";
 import { cn, normalizeText } from "@/lib/utils";
-import { Reveal, useMovimientoReducido } from "./motion";
+import { AreaIcon } from "./area-icon";
+import { EASE, Indice, Reveal, Titular, useMovimientoReducido } from "./motion";
 import Magnet from "./react-bits/Magnet";
 
-const ease = [0.23, 1, 0.32, 1] as const;
+const ESCRITORIO = "(min-width: 1024px)";
+function suscribirEscritorio(avisar: () => void) {
+  const consulta = window.matchMedia(ESCRITORIO);
+  consulta.addEventListener("change", avisar);
+  return () => consulta.removeEventListener("change", avisar);
+}
+function useEscritorio() {
+  return useSyncExternalStore(suscribirEscritorio, () => window.matchMedia(ESCRITORIO).matches, () => false);
+}
 
 /* -------------------------------------------------------------------------- */
-/* Coberturas                                                                 */
+/* 03 · Coberturas                                                            */
 /* -------------------------------------------------------------------------- */
 
 export type CoberturaDetalle = {
@@ -46,27 +46,24 @@ const TIPO_LABEL: Record<CoberturaDetalle["tipo"], string> = {
   mutual: "Mutual",
 };
 
-/** Fila infinita de nombres. Se detiene con "reducir movimiento". */
-function Marquee({ items, reverse = false, duration = 60 }: { items: string[]; reverse?: boolean; duration?: number }) {
+/** Fila infinita de nombres en tipografía gigante. Quieta con "reducir movimiento". */
+function Cinta({ items, reverse = false, duration = 90 }: { items: string[]; reverse?: boolean; duration?: number }) {
   const reduce = useMovimientoReducido();
   const fila = [...items, ...items];
   return (
-    <div className="relative flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
-      <motion.ul
-        aria-hidden
-        className="flex shrink-0 gap-3 pr-3"
+    <div aria-hidden className="flex overflow-hidden">
+      <motion.p
+        className="flex shrink-0 items-center whitespace-nowrap font-display text-[clamp(2.6rem,6.5vw,6rem)] font-extrabold leading-[1.15] tracking-[-0.045em] text-white/[0.13]"
         animate={reduce ? undefined : { x: reverse ? ["-50%", "0%"] : ["0%", "-50%"] }}
         transition={{ duration, ease: "linear", repeat: Infinity }}
       >
         {fila.map((nombre, index) => (
-          <li
-            key={`${nombre}-${index}`}
-            className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 font-display text-[17px] font-semibold tracking-[-0.01em] text-white/90"
-          >
+          <span key={`${nombre}-${index}`} className="flex items-center">
             {nombre}
-          </li>
+            <span className="mx-[0.45em] inline-block size-[0.16em] rounded-full bg-centro-accent/60" />
+          </span>
         ))}
-      </motion.ul>
+      </motion.p>
     </div>
   );
 }
@@ -108,41 +105,38 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
       id="coberturas"
       tabIndex={-1}
       aria-labelledby="coberturas-titulo"
-      className="relative isolate scroll-mt-16 overflow-hidden bg-centro-deep py-24 text-white outline-none md:py-32"
+      className="relative isolate scroll-mt-16 overflow-hidden bg-centro-deep py-24 text-white outline-none md:py-36"
     >
-      <div aria-hidden className="absolute -left-[10%] -top-[40%] -z-10 aspect-square w-[60vw] rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.22),transparent)]" />
+      <div aria-hidden className="absolute -left-[10%] -top-[40%] -z-10 aspect-square w-[60vw] rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.2),transparent)]" />
       <div aria-hidden className="absolute -bottom-[50%] right-[-10%] -z-10 aspect-square w-[55vw] rounded-full bg-[radial-gradient(closest-side,rgb(14_122_99/0.55),transparent)]" />
 
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-        <Reveal className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
-          <div>
-            <p className="flex items-center gap-2 text-[14px] font-semibold text-[#5ddbb9]">
-              <span aria-hidden className="h-px w-8 bg-centro-accent" />
-              Coberturas
-            </p>
-            <h2 id="coberturas-titulo" className="mt-4 font-display text-[clamp(2.3rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">
-              {coberturas.length} coberturas.
-              <br />
-              <span className="text-[#5ddbb9]">¿Está la tuya?</span>
-            </h2>
-          </div>
-          <dl className="grid grid-cols-3 gap-4 border-t border-white/15 pt-6">
+        <Indice numero="03" titulo="Coberturas" dato={`${coberturas.length} en total`} tono="oscuro" />
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-end">
+          <Titular
+            id="coberturas-titulo"
+            lineas={[`${coberturas.length} coberturas.`, <span key="2" className="text-[#5ddbb9]">¿Está la tuya?</span>]}
+            className="font-display text-[clamp(2.6rem,6.2vw,5.75rem)] font-extrabold leading-[0.95] tracking-[-0.05em]"
+          />
+          <dl className="grid grid-cols-3 gap-4">
             {(Object.keys(conteo) as CoberturaDetalle["tipo"][]).map((tipo) => (
-              <div key={tipo}>
-                <dt className="text-[14px] text-white/70">{TIPO_LABEL[tipo]}s</dt>
-                <dd className="mt-1 font-display text-[clamp(1.8rem,3vw,2.4rem)] font-extrabold tabular-nums tracking-[-0.03em]">{conteo[tipo]}</dd>
+              <div key={tipo} className="flex flex-col-reverse">
+                <dt className="mt-1 text-[14px] text-white/70">{TIPO_LABEL[tipo]}s</dt>
+                <dd className="font-display text-[clamp(2rem,3.4vw,2.8rem)] font-extrabold leading-none tabular-nums tracking-[-0.04em]">
+                  {conteo[tipo]}
+                </dd>
               </div>
             ))}
           </dl>
-        </Reveal>
+        </div>
 
         {/* Buscador: responde al instante si el centro atiende con esa cobertura. */}
-        <Reveal delay={0.1} className="relative mt-12 max-w-[760px]">
+        <Reveal delay={0.1} className="relative mt-14 max-w-[820px]">
           <label htmlFor={`${listId}-input`} className="text-[15px] font-medium text-white/85">
             Escribí tu prepaga u obra social
           </label>
           <div className="relative mt-3">
-            <Search aria-hidden className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-white/60" />
+            <Search aria-hidden className="pointer-events-none absolute left-0 top-1/2 size-6 -translate-y-1/2 text-[#5ddbb9]" />
             <input
               id={`${listId}-input`}
               type="search"
@@ -152,17 +146,17 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
                 setConsulta(event.target.value);
                 setElegida(null);
               }}
-              placeholder="Por ejemplo: OSDE, Apross, Swiss Medical"
+              placeholder="OSDE, Apross, Swiss Medical…"
               aria-controls={`${listId}-lista`}
-              className="h-16 w-full rounded-2xl border border-white/20 bg-white/[0.08] pl-14 pr-14 font-display text-[19px] font-semibold text-white outline-none backdrop-blur transition-[border-color,background-color,box-shadow] placeholder:font-sans placeholder:text-[17px] placeholder:font-normal placeholder:text-white/55 focus:border-[#5ddbb9] focus:bg-white/[0.12] focus:ring-4 focus:ring-[rgb(93_219_185/0.25)]"
+              className="h-20 w-full border-0 border-b-2 border-white/25 bg-transparent pl-11 pr-14 font-display text-[clamp(1.5rem,3vw,2.3rem)] font-bold tracking-[-0.03em] text-white outline-none transition-colors placeholder:font-semibold placeholder:text-white/35 focus:border-[#5ddbb9]"
             />
             {consulta && (
               <button
                 type="button"
                 onClick={limpiar}
-                className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <X aria-hidden className="size-4" />
+                <X aria-hidden className="size-5" />
                 <span className="sr-only">Borrar</span>
               </button>
             )}
@@ -176,8 +170,8 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease }}
-                className="absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-2xl border border-[#cdeadd] bg-white p-1.5 text-centro-ink shadow-[0_30px_60px_-30px_rgb(0_0_0/0.6)]"
+                transition={{ duration: 0.2, ease: EASE }}
+                className="absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 text-centro-ink shadow-[0_30px_60px_-30px_rgb(0_0_0/0.6)]"
               >
                 {sugerencias.map((item) => (
                   <li key={item.id}>
@@ -200,22 +194,28 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
               {elegida && (
                 <motion.div
                   key={elegida.id}
-                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-                  className="mt-5 flex items-start gap-4 rounded-2xl bg-white p-5 text-centro-ink shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)]"
+                  transition={{ duration: 0.45, ease: EASE }}
+                  className="mt-6 flex items-start gap-4"
                 >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-centro text-white">
-                    <Check aria-hidden className="size-5" strokeWidth={2.6} />
+                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#5ddbb9] text-centro-ink">
+                    <Check aria-hidden className="size-6" strokeWidth={2.6} />
                   </span>
                   <div>
-                    <p className="font-display text-[19px] font-bold tracking-[-0.015em]">
+                    <p className="font-display text-[clamp(1.3rem,2.2vw,1.7rem)] font-bold tracking-[-0.02em]">
                       Sí, atienden con {elegida.nombre}.
                     </p>
-                    <p className="mt-1 text-[15px] text-[#46645b]">
+                    <p className="mt-1 text-[15.5px] text-white/75">
                       {elegida.profesionales} de {totalProfesionales} profesionales la aceptan
-                      {elegida.areas.length > 0 && <> · {elegida.areas.slice(0, 4).join(", ")}{elegida.areas.length > 4 ? " y más" : ""}</>}.
+                      {elegida.areas.length > 0 && (
+                        <>
+                          {" "}· {elegida.areas.slice(0, 4).join(", ")}
+                          {elegida.areas.length > 4 ? " y más" : ""}
+                        </>
+                      )}
+                      .
                     </p>
                   </div>
                 </motion.div>
@@ -226,7 +226,7 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="mt-5 rounded-2xl border border-white/15 bg-white/[0.06] p-5 text-[15.5px] text-white/85"
+                  className="mt-6 max-w-[56ch] text-[16px] text-white/85"
                 >
                   No figura en la lista. Igual podés atenderte como particular, o escribinos por WhatsApp y te
                   confirmamos.
@@ -237,134 +237,187 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
         </Reveal>
       </div>
 
-      <div className="mt-20 space-y-3">
-        <Marquee items={coberturas.slice(0, mitad).map((item) => item.nombre)} duration={70} />
-        <Marquee items={coberturas.slice(mitad).map((item) => item.nombre)} reverse duration={80} />
+      <div className="mt-24 space-y-1">
+        <Cinta items={coberturas.slice(0, mitad).map((item) => item.nombre)} duration={110} />
+        <Cinta items={coberturas.slice(mitad).map((item) => item.nombre)} reverse duration={120} />
       </div>
     </section>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Cómo sacar turno: los 5 pasos sobre la Recta                               */
+/* 04 · Cómo sacar turno: cinco paneles que avanzan en horizontal             */
 /* -------------------------------------------------------------------------- */
 
+export type PasosDatos = {
+  areas: { id: string; nombre: string; icono: AreaIcono }[];
+  profesionales: { nombre: string; detalle: string; iniciales: string }[];
+  cobertura: { nombre: string; profesionales: number };
+  turno: { profesional: string; especialidad: string; consultorio: string };
+  nombreCentro: string;
+  isotipo: string;
+};
+
 const PASOS = [
-  { icono: LayoutGrid, titulo: "Elegís la especialidad", texto: "Las 16 áreas del centro, de la clínica médica a la odontopediatría." },
-  { icono: UserRound, titulo: "Elegís al profesional", texto: "Ves dónde atiende, qué coberturas acepta y su honorario particular." },
-  { icono: ShieldCheck, titulo: "Indicás tu cobertura", texto: "Te mostramos solo lo que corresponde a tu prepaga, obra social o particular." },
-  { icono: CalendarClock, titulo: "Elegís día y horario", texto: "Los horarios libres de verdad, sin llamar ni esperar respuesta." },
-  { icono: MessageCircle, titulo: "Confirmás por WhatsApp", texto: "Entrás con tu DNI y un código. Te llega la confirmación y el recordatorio." },
+  { titulo: "Elegís la especialidad", texto: "Las 16 áreas del centro, de la clínica médica a la odontopediatría." },
+  { titulo: "Elegís al profesional", texto: "Ves dónde atiende, qué coberturas acepta y su honorario particular." },
+  { titulo: "Indicás tu cobertura", texto: "Te mostramos solo lo que corresponde a tu prepaga, obra social o particular." },
+  { titulo: "Elegís día y horario", texto: "Los horarios libres de verdad, sin llamar ni esperar respuesta." },
+  { titulo: "Confirmás por WhatsApp", texto: "Entrás con tu DNI y un código. Te llega la confirmación y el recordatorio." },
 ];
 
-export function ComoFunciona({ sacarTurno }: { sacarTurno: string }) {
-  const ref = useRef<HTMLDivElement>(null);
+export function ComoFunciona({ sacarTurno, datos }: { sacarTurno: string; datos: PasosDatos }) {
   const reduce = useMovimientoReducido();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const progreso = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
-  const linea = useTransform(progreso, [0.05, 0.92], [0, 1]);
-  const [activo, setActivo] = useState(0);
+  const escritorio = useEscritorio();
+  const fijar = !reduce;
+  const horizontal = fijar && escritorio;
 
-  useMotionValueEvent(scrollYProgress, "change", (valor) => {
-    const indice = Math.min(PASOS.length - 1, Math.max(0, Math.floor(((valor - 0.05) / 0.87) * PASOS.length)));
-    setActivo(indice);
+  const pista = useRef<HTMLDivElement>(null);
+  const carril = useRef<HTMLOListElement>(null);
+  const [distancia, setDistancia] = useState(0);
+  const recorrido = useMotionValue(0);
+
+  // Cuánto tiene que correrse el carril: su ancho menos la pantalla.
+  useEffect(() => {
+    const elemento = carril.current;
+    if (!elemento || !horizontal) return;
+    const medir = () => {
+      const valor = Math.max(0, elemento.scrollWidth - window.innerWidth);
+      recorrido.set(valor);
+      setDistancia(valor);
+    };
+    const observador = new ResizeObserver(medir);
+    observador.observe(elemento);
+    window.addEventListener("resize", medir);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, [horizontal, recorrido]);
+
+  const { scrollYProgress } = useScroll({ target: pista, offset: ["start start", "end end"] });
+  const suave = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.35 });
+  // Un respiro al entrar y al salir: el carril se mueve entre el 6 % y el 94 % del recorrido.
+  const avance = useTransform(suave, [0.06, 0.94], [0, 1]);
+  const x = useTransform([avance, recorrido], ([valor, total]: number[]) => -valor * total);
+  const [activo, setActivo] = useState(0);
+  useMotionValueEvent(avance, "change", (valor) => {
+    setActivo(Math.min(PASOS.length - 1, Math.max(0, Math.round(valor * (PASOS.length - 1)))));
   });
 
-  const Paso = PASOS[activo];
+  const minis = [
+    <MiniAreas key="1" areas={datos.areas} />,
+    <MiniProfesional key="2" profesionales={datos.profesionales} />,
+    <MiniCobertura key="3" cobertura={datos.cobertura} />,
+    <MiniHorario key="4" />,
+    <MiniWhatsApp key="5" turno={datos.turno} nombreCentro={datos.nombreCentro} isotipo={datos.isotipo} />,
+  ];
 
   return (
     <section id="como-funciona" tabIndex={-1} aria-labelledby="como-titulo" className="scroll-mt-16 bg-white outline-none">
-      {/* Escritorio: la sección queda fija y la Recta se dibuja con el scroll. */}
-      <div ref={ref} className={cn("relative", reduce ? "" : "lg:h-[320vh]")}>
-        <div className={cn("mx-auto max-w-[1240px] px-5 py-24 sm:px-8 md:py-32", reduce ? "" : "lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-center lg:py-0")}>
-          <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
-            <div>
-              <p className="flex items-center gap-2 text-[14px] font-semibold text-centro">
-                <span aria-hidden className="h-px w-8 bg-centro-accent" />
-                Cómo sacar turno
-              </p>
-              <h2 id="como-titulo" className="mt-4 font-display text-[clamp(2.3rem,5vw,4.25rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-centro-ink">
-                Cinco pasos,
-                <br />
-                en línea recta.
-              </h2>
-            </div>
-            <Link
-              href={sacarTurno}
-              className="group inline-flex h-12 items-center gap-2 self-start rounded-2xl border border-[#bfe5d7] px-5 text-[15px] font-semibold text-centro-ink transition-colors hover:border-centro hover:bg-centro-tint md:self-end"
-            >
-              Empezar ahora
-              <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </Link>
-          </div>
-
-          {/* La Recta con sus cinco paradas (escritorio). */}
-          <div className="relative mt-20 hidden lg:block">
-            <div aria-hidden className="absolute left-0 right-0 top-[27px] h-[3px] rounded-full bg-[#e2ece8]" />
-            <motion.div
-              aria-hidden
-              style={{ scaleX: reduce ? 1 : linea }}
-              className="absolute left-0 right-0 top-[27px] h-[3px] origin-left rounded-full bg-[linear-gradient(90deg,var(--centro),var(--centro-accent))]"
-            />
-            <ol className="relative grid grid-cols-5 gap-6">
-              {PASOS.map((paso, index) => {
-                const hecho = reduce || index <= activo;
-                const Icono = paso.icono;
-                return (
-                  <li key={paso.titulo} className="relative">
-                    <motion.span
-                      animate={{
-                        backgroundColor: hecho ? "var(--centro)" : "#ffffff",
-                        color: hecho ? "#ffffff" : "var(--centro)",
-                        scale: index === activo && !reduce ? 1.12 : 1,
-                      }}
-                      transition={{ type: "spring", stiffness: 300, damping: 24 }}
-                      className="relative z-10 grid size-14 place-items-center rounded-2xl border-2 border-centro shadow-[0_0_0_8px_white]"
-                    >
-                      <Icono aria-hidden className="size-6" />
-                    </motion.span>
-                    <p className="mt-6 font-display text-[13px] font-bold tabular-nums text-centro">Paso {index + 1}</p>
-                    <h3 className={cn("mt-1 font-display text-[19px] font-bold leading-snug tracking-[-0.015em] transition-colors duration-500", hecho ? "text-centro-ink" : "text-[#8aa39b]")}>
-                      {paso.titulo}
-                    </h3>
-                    <p className={cn("mt-2 text-[15px] leading-relaxed transition-colors duration-500", hecho ? "text-[#46645b]" : "text-[#9fb3ad]")}>{paso.texto}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
-          {/* Paso activo en grande (escritorio). */}
-          <div className="mt-14 hidden h-[88px] overflow-hidden lg:block" aria-hidden>
-            <AnimatePresence mode="wait">
-              <motion.p
-                key={activo}
-                initial={reduce ? false : { y: 40, opacity: 0, filter: "blur(8px)" }}
-                animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-                exit={{ y: -40, opacity: 0, filter: "blur(8px)" }}
-                transition={{ duration: 0.5, ease }}
-                className="font-display text-[clamp(2.5rem,5vw,4.5rem)] font-extrabold leading-none tracking-[-0.045em] text-centro-tint [-webkit-text-stroke:1.5px_var(--centro)]"
+      <div
+        ref={pista}
+        className={cn("relative", fijar && "lg:h-[420vh]")}
+        style={horizontal && distancia > 0 ? { height: `calc(100vh + ${distancia}px)` } : undefined}
+      >
+        <div className={cn(fijar && "lg:sticky lg:top-0 lg:flex lg:h-dvh lg:min-h-[680px] lg:flex-col lg:overflow-hidden")}>
+          <div className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 md:pt-32 lg:pt-[calc(72px+5vh)]">
+            <Indice numero="04" titulo="Cómo sacar turno" dato="5 pasos" />
+            <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
+              <Titular
+                id="como-titulo"
+                lineas={["Cinco pasos,", "en línea recta."]}
+                className="font-display text-[clamp(2.4rem,min(5.6vw,9vh),5.25rem)] font-extrabold leading-[0.95] tracking-[-0.05em] text-centro-ink"
+              />
+              <Link
+                href={sacarTurno}
+                className="group inline-flex items-center gap-2 py-2 font-display text-[17px] font-bold text-centro-ink"
               >
-                {String(activo + 1).padStart(2, "0")} · {Paso.titulo}
-              </motion.p>
-            </AnimatePresence>
+                <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_2px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 ease-snappy group-hover:bg-[length:0%_2px] group-hover:bg-right-bottom">
+                  Empezar ahora
+                </span>
+                <ArrowRight aria-hidden className="size-5 text-centro transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+            </div>
           </div>
 
-          {/* Celular: lista vertical con la línea a la izquierda. */}
-          <ol className="relative mt-14 space-y-8 border-l-[3px] border-[#e2ece8] pl-8 lg:hidden">
-            {PASOS.map((paso, index) => {
-              const Icono = paso.icono;
-              return (
-                <Reveal as="li" key={paso.titulo} delay={index * 0.04} className="relative">
-                  <span className="absolute -left-[54px] top-0 grid size-11 place-items-center rounded-xl bg-centro text-white shadow-[0_0_0_6px_white]">
-                    <Icono aria-hidden className="size-5" />
+          {/* Escritorio: el carril de paneles se corre con el scroll. */}
+          {fijar && (
+            <div className="relative mt-[4vh] hidden min-h-0 flex-1 lg:block">
+              <motion.ol
+                ref={carril}
+                style={{ x }}
+                className="flex h-full gap-6 pb-[4vh] pl-[max(2rem,calc((100vw-1176px)/2))] pr-[8vw]"
+              >
+                {PASOS.map((paso, index) => (
+                  <li
+                    key={paso.titulo}
+                    className="grid h-full max-h-[540px] w-[min(78vw,940px)] shrink-0 grid-cols-[0.95fr_1.05fr] overflow-hidden rounded-[32px] border border-[#dfeae5] bg-[#f4f9f7]"
+                  >
+                    <div className="flex flex-col p-10">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "font-display text-[clamp(5rem,9vw,8.5rem)] font-extrabold leading-[0.78] tracking-[-0.06em] tabular-nums transition-colors duration-500",
+                          index <= activo ? "text-centro" : "text-[#cfe0d9]",
+                        )}
+                      >
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <h3 className="mt-auto font-display text-[clamp(1.7rem,2.6vw,2.5rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-centro-ink">
+                        <span className="sr-only">Paso {index + 1}: </span>
+                        {paso.titulo}
+                      </h3>
+                      <p className="mt-3 max-w-[34ch] text-[16.5px] leading-relaxed text-[#46645b]">{paso.texto}</p>
+                    </div>
+                    <div className="relative grid place-items-center overflow-hidden bg-[radial-gradient(90%_80%_at_70%_30%,var(--centro-tint),#f4f9f7_70%)] p-8">
+                      {minis[index]}
+                    </div>
+                  </li>
+                ))}
+              </motion.ol>
+            </div>
+          )}
+
+          {/* La recta de progreso, con sus cinco paradas. */}
+          {fijar && (
+            <div aria-hidden className="mx-auto hidden w-full max-w-[1240px] px-8 pb-[5vh] lg:block">
+              <div className="relative h-px bg-[#dfeae5]">
+                <motion.div style={{ scaleX: avance }} className="absolute inset-0 origin-left bg-centro" />
+                <div className="absolute inset-x-0 -top-[5px] flex justify-between">
+                  {PASOS.map((paso, index) => (
+                    <span
+                      key={paso.titulo}
+                      className={cn(
+                        "size-[11px] rounded-full border-2 transition-colors duration-300",
+                        index <= activo ? "border-centro bg-centro" : "border-[#cfe0d9] bg-white",
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Celular (y "reducir movimiento"): los paneles uno abajo del otro. */}
+          <ol className={cn("mx-auto mt-12 max-w-[1240px] space-y-5 px-5 pb-24 sm:px-8", fijar && "lg:hidden")}>
+            {PASOS.map((paso, index) => (
+              <Reveal as="li" key={paso.titulo} className="overflow-hidden rounded-[28px] border border-[#dfeae5] bg-[#f4f9f7]">
+                <div className="p-6 sm:p-8">
+                  <span aria-hidden className="font-display text-[4rem] font-extrabold leading-[0.8] tracking-[-0.06em] text-centro">
+                    {String(index + 1).padStart(2, "0")}
                   </span>
-                  <p className="font-display text-[13px] font-bold text-centro">Paso {index + 1}</p>
-                  <h3 className="mt-1 font-display text-[19px] font-bold tracking-[-0.015em] text-centro-ink">{paso.titulo}</h3>
-                  <p className="mt-1.5 text-[15.5px] leading-relaxed text-[#46645b]">{paso.texto}</p>
-                </Reveal>
-              );
-            })}
+                  <h3 className="mt-5 font-display text-[1.6rem] font-extrabold leading-[1.05] tracking-[-0.035em] text-centro-ink">
+                    <span className="sr-only">Paso {index + 1}: </span>
+                    {paso.titulo}
+                  </h3>
+                  <p className="mt-2 text-[16px] leading-relaxed text-[#46645b]">{paso.texto}</p>
+                </div>
+                <div className="grid place-items-center bg-[radial-gradient(90%_80%_at_70%_30%,var(--centro-tint),#f4f9f7_70%)] px-5 py-8">
+                  {minis[index]}
+                </div>
+              </Reveal>
+            ))}
           </ol>
         </div>
       </div>
@@ -372,8 +425,155 @@ export function ComoFunciona({ sacarTurno }: { sacarTurno: string }) {
   );
 }
 
+/* Mini pantallas del flujo: ilustran cada paso con datos reales del centro. */
+
+function MiniMarco({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div aria-hidden className={cn("w-full max-w-[380px] rounded-[22px] bg-white p-4 shadow-[0_30px_60px_-34px_rgb(10_58_48/0.55)]", className)}>
+      {children}
+    </div>
+  );
+}
+
+function MiniAreas({ areas }: { areas: PasosDatos["areas"] }) {
+  return (
+    <MiniMarco>
+      <p className="px-1 text-[13px] font-semibold text-[#46645b]">¿Qué especialidad?</p>
+      <ul className="mt-3 grid grid-cols-2 gap-2">
+        {areas.map((area, index) => (
+          <li
+            key={area.id}
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold leading-tight",
+              index === 0 ? "border-centro bg-centro text-white" : "border-[#e2ece8] text-centro-ink",
+            )}
+          >
+            <AreaIcon icono={area.icono} className="size-4 shrink-0" />
+            <span className="line-clamp-2">{area.nombre}</span>
+          </li>
+        ))}
+      </ul>
+    </MiniMarco>
+  );
+}
+
+function MiniProfesional({ profesionales }: { profesionales: PasosDatos["profesionales"] }) {
+  return (
+    <MiniMarco>
+      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Clínica médica · {profesionales.length} profesionales</p>
+      <ul className="mt-3 space-y-2">
+        {profesionales.map((persona, index) => (
+          <li
+            key={persona.nombre}
+            className={cn(
+              "flex items-center gap-3 rounded-xl border px-3 py-2.5",
+              index === 1 ? "border-centro bg-centro-tint" : "border-[#e2ece8]",
+            )}
+          >
+            <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", index === 1 ? "bg-centro text-white" : "bg-[#eef5f2] text-centro-ink")}>
+              {persona.iniciales}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-[14px] font-bold text-centro-ink">{persona.nombre}</span>
+              <span className="block truncate text-[12px] text-[#55627a]">{persona.detalle}</span>
+            </span>
+            {index === 1 && <Check className="size-4 shrink-0 text-centro" strokeWidth={3} />}
+          </li>
+        ))}
+      </ul>
+    </MiniMarco>
+  );
+}
+
+function MiniCobertura({ cobertura }: { cobertura: PasosDatos["cobertura"] }) {
+  return (
+    <MiniMarco>
+      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Tu cobertura</p>
+      <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border-2 border-centro px-3 font-display text-[15px] font-bold text-centro-ink">
+        <Search className="size-4 text-centro" />
+        {cobertura.nombre.slice(0, 3)}
+        <span className="-ml-1.5 h-5 w-[2px] animate-pulse bg-centro" />
+      </div>
+      <ul className="mt-2 space-y-1 text-[13.5px]">
+        <li className="rounded-lg bg-centro-tint px-3 py-2 font-semibold text-centro-ink">{cobertura.nombre}</li>
+        <li className="px-3 py-1.5 text-[#55627a]">Particular</li>
+      </ul>
+      <p className="mt-3 flex items-center gap-2 rounded-xl bg-centro-ink px-3 py-2.5 text-[13px] font-semibold text-white">
+        <Check className="size-4 text-centro-accent" strokeWidth={3} />
+        Atiende con {cobertura.nombre} · {cobertura.profesionales} prof.
+      </p>
+    </MiniMarco>
+  );
+}
+
+function MiniHorario() {
+  const dias = [
+    { dia: "Lun", numero: 21 },
+    { dia: "Mar", numero: 22 },
+    { dia: "Mié", numero: 23 },
+    { dia: "Jue", numero: 24 },
+    { dia: "Vie", numero: 25 },
+  ];
+  const horas = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
+  return (
+    <MiniMarco>
+      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Diciembre</p>
+      <ul className="mt-3 grid grid-cols-5 gap-1.5 text-center">
+        {dias.map((item) => (
+          <li
+            key={item.numero}
+            className={cn(
+              "rounded-xl border py-2",
+              item.numero === 22 ? "border-centro bg-centro text-white" : "border-[#e2ece8] text-centro-ink",
+            )}
+          >
+            <span className="block text-[11px] opacity-80">{item.dia}</span>
+            <span className="block font-display text-[16px] font-bold tabular-nums">{item.numero}</span>
+          </li>
+        ))}
+      </ul>
+      <ul className="mt-3 grid grid-cols-3 gap-1.5 text-center font-display text-[13.5px] font-bold tabular-nums">
+        {horas.map((hora) => (
+          <li
+            key={hora}
+            className={cn(
+              "rounded-lg border py-2",
+              hora === "10:30"
+                ? "border-centro bg-centro-tint text-centro-ink ring-2 ring-centro"
+                : hora === "10:00" || hora === "11:30"
+                  ? "border-transparent bg-[#f2f5f4] text-[#9fb3ad] line-through"
+                  : "border-[#e2ece8] text-centro-ink",
+            )}
+          >
+            {hora}
+          </li>
+        ))}
+      </ul>
+    </MiniMarco>
+  );
+}
+
+function MiniWhatsApp({ turno, nombreCentro, isotipo }: { turno: PasosDatos["turno"]; nombreCentro: string; isotipo: string }) {
+  return (
+    <MiniMarco className="overflow-hidden p-0">
+      <div className="flex items-center gap-2.5 bg-[#075e54] px-4 py-3 text-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={isotipo} alt="" width={28} height={28} className="size-7 rounded-full bg-white" />
+        <span className="truncate text-[13.5px] font-semibold">{nombreCentro}</span>
+      </div>
+      <div className="space-y-2 bg-[#efeae2] p-3 text-[13px] leading-snug text-[#111b21]">
+        <p className="max-w-[88%] rounded-lg rounded-tl-sm bg-white px-3 py-2">
+          Tu turno con {turno.profesional} es el martes 22/12 a las 10:30, {turno.consultorio}. Respondé 1 para confirmar.
+        </p>
+        <p className="ml-auto w-fit rounded-lg rounded-tr-sm bg-[#d9fdd3] px-3 py-2">1</p>
+        <p className="max-w-[88%] rounded-lg rounded-tl-sm bg-white px-3 py-2">Listo, quedó confirmado. ✓</p>
+      </div>
+    </MiniMarco>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
-/* WhatsApp: la confirmación llega sola                                       */
+/* 05 · WhatsApp: la confirmación llega sola                                  */
 /* -------------------------------------------------------------------------- */
 
 type Mensaje = { de: "centro" | "paciente"; texto: string; hora: string };
@@ -400,72 +600,71 @@ export function WhatsAppConfirmacion({
   ];
 
   return (
-    <section aria-labelledby="whatsapp-titulo" className="relative isolate overflow-hidden bg-[#f6faf8] py-24 md:py-32">
-      <div className="mx-auto grid max-w-[1240px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
-        <Reveal>
-          <p className="flex items-center gap-2 text-[14px] font-semibold text-centro">
-            <span aria-hidden className="h-px w-8 bg-centro-accent" />
-            Confirmación y recordatorio
-          </p>
-          <h2 id="whatsapp-titulo" className="mt-4 font-display text-[clamp(2.3rem,5vw,4rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-centro-ink">
-            Todo llega
-            <br />
-            por WhatsApp.
-          </h2>
-          <p className="mt-6 max-w-[48ch] text-[17.5px] leading-relaxed text-[#2f5a4f]">
-            Sin llamar ni esperar a que te contesten. El mensaje sale de {nombreCentro}, con el profesional, el día, la hora
-            y el consultorio. Y el día antes, el recordatorio.
-          </p>
-          <ul className="mt-8 space-y-3 text-[16px] text-centro-ink">
-            {["Confirmás o cancelás con un número", "Si cancelás, el horario se libera para otro paciente", "El día del turno te anunciás en recepción, como siempre"].map((item) => (
-              <li key={item} className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-centro-tint text-centro">
-                  <Check aria-hidden className="size-3.5" strokeWidth={3} />
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
-        </Reveal>
+    <section aria-labelledby="whatsapp-titulo" className="relative isolate overflow-hidden bg-[#f4f9f7] py-24 md:py-36">
+      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+        <Indice numero="05" titulo="Confirmación y recordatorio" dato="Por WhatsApp" />
+        <div className="mt-10 grid items-center gap-14 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
+          <div>
+            <Titular
+              id="whatsapp-titulo"
+              lineas={["Todo llega", "por WhatsApp."]}
+              className="font-display text-[clamp(2.6rem,6.2vw,5.75rem)] font-extrabold leading-[0.95] tracking-[-0.05em] text-centro-ink"
+            />
+            <Reveal delay={0.15}>
+              <p className="mt-8 max-w-[48ch] text-[17.5px] leading-relaxed text-[#2f5a4f]">
+                Sin llamar ni esperar a que te contesten. El mensaje sale de {nombreCentro}, con el profesional, el día, la
+                hora y el consultorio. Y el día antes, el recordatorio.
+              </p>
+              <ul className="mt-8 divide-y divide-[#dfeae5] border-y border-[#dfeae5] text-[16px] text-centro-ink">
+                {["Confirmás o cancelás con un número", "Si cancelás, el horario se libera para otro paciente", "El día del turno te anunciás en recepción, como siempre"].map((item, index) => (
+                  <li key={item} className="flex items-baseline gap-4 py-3.5">
+                    <span className="font-display text-[13px] font-bold tabular-nums text-centro">{String(index + 1).padStart(2, "0")}</span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
 
-        {/* Teléfono: los mensajes entran de a uno cuando la sección aparece. */}
-        <div className="relative mx-auto w-full max-w-[380px]">
-          <div aria-hidden className="absolute -inset-10 -z-10 rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.25),transparent)]" />
-          <motion.div
-            initial={reduce ? false : { y: 40, opacity: 0, rotate: -2 }}
-            whileInView={{ y: 0, opacity: 1, rotate: 0 }}
-            viewport={{ once: true, margin: "-10% 0px" }}
-            transition={{ type: "spring", duration: 1, bounce: 0.15 }}
-            className="overflow-hidden rounded-[40px] border-[10px] border-[#0f1f1a] bg-[#efeae2] shadow-[0_50px_100px_-40px_rgb(10_58_48/0.6)]"
-          >
-            <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={isotipo} alt="" width={36} height={36} className="size-9 rounded-full bg-white" />
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold">{nombreCentro}</p>
-                <p className="text-[12px] text-white/75">Cuenta de empresa</p>
+          {/* Teléfono: los mensajes entran de a uno cuando la sección aparece. */}
+          <div className="relative mx-auto w-full max-w-[380px]">
+            <div aria-hidden className="absolute -inset-10 -z-10 rounded-full bg-[radial-gradient(closest-side,rgb(44_196_160/0.25),transparent)]" />
+            <motion.div
+              initial={reduce ? false : { y: 40, opacity: 0, rotate: -2 }}
+              whileInView={{ y: 0, opacity: 1, rotate: 0 }}
+              viewport={{ once: true, margin: "-10% 0px" }}
+              transition={{ type: "spring", duration: 1, bounce: 0.15 }}
+              className="overflow-hidden rounded-[40px] border-[10px] border-[#0f1f1a] bg-[#efeae2] shadow-[0_50px_100px_-40px_rgb(10_58_48/0.6)]"
+            >
+              <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={isotipo} alt="" width={36} height={36} className="size-9 rounded-full bg-white" />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold">{nombreCentro}</p>
+                  <p className="text-[12px] text-white/75">Cuenta de empresa</p>
+                </div>
               </div>
-            </div>
-            <ol aria-label="Ejemplo de conversación" className="flex min-h-[440px] flex-col gap-2.5 px-3 py-4">
-              {mensajes.map((mensaje, index) => (
-                <motion.li
-                  key={index}
-                  initial={reduce ? false : { opacity: 0, y: 14, scale: 0.96 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ type: "spring", duration: 0.5, bounce: 0.2, delay: 0.5 + index * 0.75 }}
-                  className={cn(
-                    "min-w-[88px] max-w-[85%] rounded-xl px-3 pb-5 pt-2 text-[14.5px] leading-[1.45] text-[#111b21] shadow-[0_1px_0_rgb(0_0_0/0.08)] relative",
-                    mensaje.de === "centro" ? "self-start rounded-tl-sm bg-white" : "self-end rounded-tr-sm bg-[#d9fdd3]",
-                  )}
-                >
-                  <span className="sr-only">{mensaje.de === "centro" ? nombreCentro : "Paciente"}: </span>
-                  {mensaje.texto}
-                  <span className="absolute bottom-1 right-2 text-[11px] text-[#667781]">{mensaje.hora}</span>
-                </motion.li>
-              ))}
-            </ol>
-          </motion.div>
+              <ol aria-label="Ejemplo de conversación" className="flex min-h-[440px] flex-col gap-2.5 px-3 py-4">
+                {mensajes.map((mensaje, index) => (
+                  <motion.li
+                    key={index}
+                    initial={reduce ? false : { opacity: 0, y: 14, scale: 0.96 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ type: "spring", duration: 0.5, bounce: 0.2, delay: 0.5 + index * 0.75 }}
+                    className={cn(
+                      "relative min-w-[88px] max-w-[85%] rounded-xl px-3 pb-5 pt-2 text-[14.5px] leading-[1.45] text-[#111b21] shadow-[0_1px_0_rgb(0_0_0/0.08)]",
+                      mensaje.de === "centro" ? "self-start rounded-tl-sm bg-white" : "self-end rounded-tr-sm bg-[#d9fdd3]",
+                    )}
+                  >
+                    <span className="sr-only">{mensaje.de === "centro" ? nombreCentro : "Paciente"}: </span>
+                    {mensaje.texto}
+                    <span className="absolute bottom-1 right-2 text-[11px] text-[#667781]">{mensaje.hora}</span>
+                  </motion.li>
+                ))}
+              </ol>
+            </motion.div>
+          </div>
         </div>
       </div>
     </section>
@@ -507,17 +706,17 @@ export function CtaFinal({
       </motion.p>
 
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-        <Reveal>
-          <h2 id="cta-titulo" className="max-w-[16ch] font-display text-[clamp(2.8rem,7vw,6rem)] font-extrabold leading-[0.98] tracking-[-0.05em]">
-            Tu próximo turno, a dos minutos.
-          </h2>
-        </Reveal>
+        <Titular
+          id="cta-titulo"
+          lineas={["Tu próximo turno,", "a dos minutos."]}
+          className="font-display text-[clamp(2.8rem,7.4vw,7rem)] font-extrabold leading-[0.95] tracking-[-0.055em]"
+        />
         <motion.div
           aria-hidden
           style={{ scaleX: reduce ? 1 : linea }}
-          className="mt-10 h-[3px] max-w-[720px] origin-left rounded-full bg-[linear-gradient(90deg,var(--centro-accent),transparent)]"
+          className="mt-12 h-[3px] max-w-[760px] origin-left rounded-full bg-[linear-gradient(90deg,var(--centro-accent),transparent)]"
         />
-        <div className="mt-10 flex flex-wrap items-center gap-4">
+        <div className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-5">
           <Magnet padding={80} magnetStrength={3} maxOffset={14}>
             <Link
               href={sacarTurno}
@@ -527,18 +726,15 @@ export function CtaFinal({
               <ArrowRight aria-hidden className="size-5 transition-transform duration-300 ease-snappy group-hover:translate-x-1" />
             </Link>
           </Magnet>
-          <a
-            href={mapa}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-16 items-center gap-2 rounded-2xl border border-white/25 px-6 text-[16px] font-semibold text-white transition-colors hover:bg-white/10"
-          >
-            <MapPin aria-hidden className="size-5" />
-            Cómo llegar
+          <a href={mapa} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-white">
+            <MapPin aria-hidden className="size-5 text-centro-accent" />
+            <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_1.5px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 ease-snappy group-hover:bg-[length:0%_1.5px] group-hover:bg-right-bottom">
+              Cómo llegar
+            </span>
             <span className="sr-only">(se abre en Google Maps)</span>
           </a>
         </div>
-        <dl className="mt-16 grid gap-6 border-t border-white/15 pt-8 text-[15px] sm:grid-cols-3">
+        <dl className="mt-20 grid gap-6 border-t border-white/15 pt-8 text-[15px] sm:grid-cols-3">
           <div>
             <dt className="text-white/60">Dirección</dt>
             <dd className="mt-1 font-medium">{direccion}</dd>
