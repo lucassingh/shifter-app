@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { motion, useScroll, useTransform } from "motion/react";
-import Link from "next/link";
 import { useRef } from "react";
 import { Reveal, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import Magnet from "@/components/portal/react-bits/Magnet";
-import { CONTACTO, DEMO_CENTRO, EXTERNO, emailHref, kickoffHref } from "./datos";
+import { EXTERNO, kickoffHref } from "./datos";
 import { ARCO, NODO, TRAZO } from "./marca";
 
 /** CTA final: el arco gigante de fondo se dibuja al llegar. */
@@ -56,19 +55,13 @@ export function NodoCierre() {
                 <ArrowUpRight aria-hidden className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </a>
             </Magnet>
-            <Link href={DEMO_CENTRO} className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-white">
+            <a href="#caso" className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-white">
               <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_1.5px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 group-hover:bg-[length:0%_1.5px] group-hover:bg-right-bottom">
                 Ver un centro funcionando
               </span>
-              <ArrowUpRight aria-hidden className="size-4" />
-            </Link>
-          </div>
-          <p className="mt-12 font-mono text-[13px] text-white/80">
-            O escribinos a{" "}
-            <a href={emailHref} className="mt-1 block w-fit text-white underline decoration-white/40 underline-offset-4 hover:decoration-white sm:mt-0 sm:inline">
-              {CONTACTO.email}
+              <ArrowUp aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
             </a>
-          </p>
+          </div>
         </Reveal>
       </div>
     </section>

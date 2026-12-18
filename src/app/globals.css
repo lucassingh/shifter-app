@@ -295,7 +295,7 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
 }
 @keyframes nodo-baja {
   0% {
-    transform: translate(-50%, 0);
+    transform: translateY(0);
     opacity: 0;
   }
   20% {
@@ -305,7 +305,7 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, 29px);
+    transform: translateY(29px);
     opacity: 0;
   }
 }

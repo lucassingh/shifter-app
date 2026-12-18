@@ -51,7 +51,11 @@ export function MarcoNavegador({
   );
 }
 
-/** Celular sin marca: solo el borde, para las pantallas del paciente. */
+/**
+ * Celular sin marca, para las pantallas del paciente. La captura va entre la
+ * barra de estado y la del inicio, como en un teléfono real: así las esquinas
+ * redondeadas de la pantalla no cortan el contenido de la app.
+ */
 export function MarcoCelular({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
@@ -60,7 +64,33 @@ export function MarcoCelular({ children, className }: { children: React.ReactNod
         className,
       )}
     >
-      <div className="h-full overflow-hidden rounded-[2.1rem] bg-white">{children}</div>
+      <div className="@container h-full overflow-hidden rounded-[2.1rem] bg-white">
+        <div className="flex h-full flex-col">
+          {/* Barra de estado: hora, isla y batería. */}
+          <div aria-hidden className="relative flex h-[13cqw] shrink-0 items-center justify-between px-[9cqw] pt-[1cqw] text-[4.6cqw] font-semibold text-ns-ink">
+            <span className="tabular-nums">9:41</span>
+            <span className="absolute left-1/2 top-[2.8cqw] h-[8.4cqw] w-[29cqw] -translate-x-1/2 rounded-full bg-ns-ink" />
+            <span className="flex items-center gap-[1.4cqw]">
+              <svg viewBox="0 0 17 11" className="h-[3.6cqw] w-auto fill-ns-ink">
+                <rect x="0" y="7" width="3" height="4" rx="1" />
+                <rect x="4.5" y="5" width="3" height="6" rx="1" />
+                <rect x="9" y="2.5" width="3" height="8.5" rx="1" />
+                <rect x="13.5" y="0" width="3" height="11" rx="1" />
+              </svg>
+              <svg viewBox="0 0 26 12" className="h-[3.8cqw] w-auto">
+                <rect x="0.5" y="0.5" width="22" height="11" rx="3.2" className="fill-none stroke-ns-ink/40" />
+                <rect x="2.5" y="2.5" width="16" height="7" rx="1.8" className="fill-ns-ink" />
+                <path d="M24 4v4" strokeLinecap="round" strokeWidth="1.6" className="stroke-ns-ink/40" />
+              </svg>
+            </span>
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-hidden">{children}</div>
+          {/* Barra de inicio. */}
+          <div aria-hidden className="flex h-[10cqw] shrink-0 items-center justify-center">
+            <span className="h-[1.4cqw] w-[35cqw] rounded-full bg-ns-ink/85" />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

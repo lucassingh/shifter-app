@@ -17,7 +17,7 @@ import type { Area, CentroSeed, Cobertura, CoberturaTipo, MarcaCentro, Modalidad
 /** Rutas propias de la app que un centro no puede usar como slug. */
 export const SLUGS_RESERVADOS = new Set([
   "api", "dashboard", "login", "logout", "reservar", "registro", "admin", "panel",
-  "centros", "brand", "superadmin", "favicon.ico", "icon.svg", "robots.txt", "sitemap.xml", "_next",
+  "centros", "brand", "superadmin", "terminos", "favicon.ico", "icon.svg", "robots.txt", "sitemap.xml", "_next",
 ]);
 
 export type PortalItem = {

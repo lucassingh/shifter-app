@@ -78,12 +78,12 @@ function Etapa({
   );
 }
 
-/** 04 · Cómo trabajamos: no es una suscripción, es una implementación. */
+/** 05 · Cómo trabajamos: no es una suscripción, es una implementación. */
 export function NodoImplementacion() {
   return (
     <section id="como-trabajamos" aria-labelledby="como-titulo" tabIndex={-1} className="relative overflow-hidden bg-ns-ink text-white outline-none">
       <div className="mx-auto max-w-[1360px] px-5 py-[clamp(6rem,12vw,10rem)] sm:px-8">
-        <Rotulo numero="04" tono="oscuro">
+        <Rotulo numero="05" tono="oscuro">
           Cómo trabajamos
         </Rotulo>
         <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-end">

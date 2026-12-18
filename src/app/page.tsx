@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NodoCaso } from "@/components/nodo/caso";
 import { NodoCierre } from "@/components/nodo/cierre";
 import { NodoFooter } from "@/components/nodo/footer";
 import { NodoHero } from "@/components/nodo/hero";
@@ -39,7 +40,7 @@ export default function HomePage() {
       <noscript>
         <style>{".portal-intro{display:none}"}</style>
       </noscript>
-      <PortalMotion>
+      <PortalMotion desfase={0}>
         <NodoIntro>
           <NodoNav />
           <main id="contenido" tabIndex={-1} className="outline-none">
@@ -47,6 +48,7 @@ export default function HomePage() {
             <NodoProblema />
             <NodoSolucion />
             <NodoProducto />
+            <NodoCaso />
             <NodoImplementacion />
             <NodoPrecios />
             <NodoCierre />

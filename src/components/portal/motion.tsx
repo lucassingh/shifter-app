@@ -2,7 +2,7 @@
 
 import Lenis from "lenis";
 import { MotionConfig, motion } from "motion/react";
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
 const REDUCIR = "(prefers-reduced-motion: reduce)";
@@ -23,13 +23,35 @@ export function useMovimientoReducido() {
   return useSyncExternalStore(suscribirReducir, () => window.matchMedia(REDUCIR).matches, () => false);
 }
 
-const LenisContext = createContext<React.RefObject<Lenis | null> | null>(null);
+type Desplazamiento = { lenis: React.RefObject<Lenis | null>; desfase: number };
+const LenisContext = createContext<Desplazamiento | null>(null);
 
 /**
- * Raíz del portal: scroll suave con Lenis (también en los links #seccion) y
- * Motion respetando "reducir movimiento" del sistema.
+ * Lleva la vista a una sección (con Lenis si está activo) y le pasa el foco.
+ * El desfase deja lugar a una navbar fija (negativo: la sección queda más abajo).
  */
-export function PortalMotion({ children }: { children: React.ReactNode }) {
+function irA(destino: HTMLElement, lenis: Lenis | null, desfase: number) {
+  if (lenis) lenis.scrollTo(destino, { offset: desfase, duration: 1.1 });
+  else {
+    const top = destino.getBoundingClientRect().top + window.scrollY + desfase;
+    window.scrollTo({ top, behavior: window.matchMedia(REDUCIR).matches ? "auto" : "smooth" });
+  }
+  destino.focus({ preventScroll: true });
+}
+
+/**
+ * Raíz del portal: scroll suave con Lenis y Motion respetando "reducir
+ * movimiento" del sistema. Los links #seccion de la misma página bajan con el
+ * mismo scroll suave y no suman el #seccion a la URL: es una sola página.
+ */
+export function PortalMotion({
+  children,
+  desfase = -72,
+}: {
+  children: React.ReactNode;
+  /** Cuánto lugar dejar arriba de la sección al llegar. La landing de Nodo Salud usa 0: su navbar se esconde al bajar. */
+  desfase?: number;
+}) {
   const reduce = useMovimientoReducido();
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -39,7 +61,6 @@ export function PortalMotion({ children }: { children: React.ReactNode }) {
       autoRaf: true,
       duration: 1.1,
       easing: (t) => 1 - Math.pow(1 - t, 4),
-      anchors: { offset: -72 },
     });
     lenisRef.current = lenis;
     return () => {
@@ -48,8 +69,26 @@ export function PortalMotion({ children }: { children: React.ReactNode }) {
     };
   }, [reduce]);
 
+  useEffect(() => {
+    // En captura, antes que el Link de Next, que si no navega al #seccion y lo deja en la URL.
+    const alClic = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href^='#']") : null;
+      if (!(link instanceof HTMLAnchorElement)) return;
+      const id = decodeURIComponent(link.hash.slice(1));
+      const destino = id ? document.getElementById(id) : null;
+      if (!destino) return;
+      event.preventDefault();
+      irA(destino, lenisRef.current, desfase);
+    };
+    document.addEventListener("click", alClic, true);
+    return () => document.removeEventListener("click", alClic, true);
+  }, [desfase]);
+
+  const desplazamiento = useMemo(() => ({ lenis: lenisRef, desfase }), [desfase]);
+
   return (
-    <LenisContext.Provider value={lenisRef}>
+    <LenisContext.Provider value={desplazamiento}>
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </LenisContext.Provider>
   );
@@ -57,13 +96,11 @@ export function PortalMotion({ children }: { children: React.ReactNode }) {
 
 /** Lleva la vista a una sección (con Lenis si está activo) y le pasa el foco. */
 export function useScrollToSection() {
-  const lenisRef = useContext(LenisContext);
+  const desplazamiento = useContext(LenisContext);
   return (id: string) => {
     const target = document.getElementById(id);
     if (!target) return;
-    if (lenisRef?.current) lenisRef.current.scrollTo(target, { offset: -72, duration: 1.1 });
-    else target.scrollIntoView({ behavior: "smooth", block: "start" });
-    target.focus({ preventScroll: true });
+    irA(target, desplazamiento?.lenis.current ?? null, desplazamiento?.desfase ?? -72);
   };
 }
 
@@ -149,17 +186,25 @@ export function Titular({
   className,
   delay = 0,
   activo,
+  holgura = 0.12,
 }: {
   lineas: React.ReactNode[];
   id?: string;
-  as?: "h1" | "h2" | "p";
+  as?: "h1" | "h2" | "h3" | "p";
   className?: string;
   delay?: number;
   /** Si se pasa, la entrada espera a que sea true (por ejemplo, al terminar el loader). */
   activo?: boolean;
+  /**
+   * Espacio, en em, que la máscara de cada línea deja debajo del renglón.
+   * Con interlineado muy apretado, las letras que bajan (g, p, q) necesitan más.
+   */
+  holgura?: number;
 }) {
   const controlado = activo !== undefined;
   const Component = motion[Tag];
+  // Cuanto más alta la máscara, más abajo tiene que arrancar la línea para quedar oculta.
+  const desde = `${Math.round(108 + (holgura - 0.12) * 200)}%`;
   return (
     <Component
       id={id}
@@ -170,11 +215,11 @@ export function Titular({
         : { whileInView: "visible", viewport: { once: true, margin: "-8% 0px" } })}
     >
       {lineas.map((linea, index) => (
-        <span key={index} className="mb-[-0.12em] block overflow-hidden pb-[0.12em]">
+        <span key={index} className="block overflow-hidden" style={{ paddingBottom: `${holgura}em`, marginBottom: `-${holgura}em` }}>
           <motion.span
             className="block will-change-transform"
             variants={{
-              oculto: { y: "108%" },
+              oculto: { y: desde },
               visible: { y: "0%", transition: { duration: 1.05, ease: EASE, delay: delay + index * 0.09 } },
             }}
           >

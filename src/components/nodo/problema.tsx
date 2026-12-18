@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { EASE, Reveal, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import { cn } from "@/lib/utils";
 import { CHAT, DOLORES } from "./datos";
+import { GuiaScroll } from "./guia-scroll";
 import { Rotulo } from "./marca";
 
 const aMinutos = (hora: string) => {
@@ -50,7 +51,7 @@ function Consulta() {
 
   return (
     <div ref={ref} className={cn("relative", reduce ? "" : "h-[340vh]")}>
-      <div className={cn("flex flex-col", reduce ? "py-16" : "sticky top-0 h-[100svh] py-[max(5.5rem,10vh)]")}>
+      <div className={cn("relative flex flex-col", reduce ? "py-16" : "sticky top-0 h-[100svh] py-[max(5.5rem,10vh)]")}>
         <div className="mx-auto grid h-full w-full max-w-[1360px] grid-rows-[auto_1fr] gap-6 px-5 sm:px-8 lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
           {/* El reloj y lo que pasa en cada momento. */}
           <div className="flex flex-col justify-between gap-4 lg:col-span-6">
@@ -118,6 +119,11 @@ function Consulta() {
             </motion.div>
           </div>
         </div>
+        {!reduce && (
+          <GuiaScroll progreso={scrollYProgress} fin={FINAL} tono="oscuro" className="absolute inset-x-0 bottom-[max(1rem,2.5vh)] mx-auto max-w-[1360px] px-5 sm:px-8">
+            Bajá para seguir la conversación
+          </GuiaScroll>
+        )}
       </div>
     </div>
   );
@@ -164,7 +170,7 @@ export function NodoProblema() {
           />
           <Reveal className="lg:col-span-4" delay={0.15}>
             <p className="max-w-[40ch] text-[16.5px] leading-relaxed text-white/72">
-              Así es hoy pedir un turno en un centro de Córdoba con 43 profesionales. Es una consulta real, sin nombres ni números de
+              Así es hoy pedir un turno en un centro con 43 profesionales. Es una consulta real, sin nombres ni números de
               teléfono.
             </p>
           </Reveal>

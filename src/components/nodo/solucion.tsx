@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { EASE, Reveal, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import { cn } from "@/lib/utils";
 import { PASOS } from "./datos";
+import { GuiaScroll } from "./guia-scroll";
 import { ARCO, NODO, RECORRIDO, Rotulo, TRAZO } from "./marca";
 
 /** Lo que el paciente ve en cada paso, dentro de la puerta del arco. */
@@ -258,6 +259,9 @@ export function NodoSolucion() {
                 <Escena avance={avanceReal} paso={paso} />
               </div>
             </div>
+            <GuiaScroll progreso={scrollYProgress} fin={0.8} className="absolute inset-x-0 bottom-[max(1rem,2.5vh)] mx-auto max-w-[1360px] px-5 sm:px-8">
+              Bajá para seguir el turno
+            </GuiaScroll>
           </div>
         </div>
       )}

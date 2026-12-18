@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { EXTERNO, SECCIONES, kickoffHref } from "./datos";
 
 /**
- * Navbar de la landing: logo, secciones y las dos acciones (entrar al panel y
- * coordinar un kickoff). Se esconde al bajar y vuelve al subir.
+ * Navbar de la landing: logo, secciones y coordinar un kickoff. Desde acá no
+ * entra nadie al panel: cada centro tiene su propio ingreso. Se esconde al
+ * bajar y vuelve al subir.
  */
 export function NodoNav() {
   const [scrolled, setScrolled] = useState(false);
@@ -61,13 +62,13 @@ export function NodoNav() {
           <img src="/brand/nodo-salud.svg" alt="" width={618} height={108} className="h-[26px] w-auto sm:h-[30px]" />
         </Link>
 
-        <nav aria-label="Secciones" className="ml-6 hidden lg:block">
+        <nav aria-label="Secciones" className="ml-6 hidden xl:block">
           <ul className="flex items-center gap-1">
             {SECCIONES.map((seccion) => (
               <li key={seccion.id}>
                 <a
                   href={`#${seccion.id}`}
-                  className="rounded-full px-3.5 py-2 text-[14.5px] font-medium text-ns-ink/70 transition-colors duration-200 hover:bg-ns-ink/[0.05] hover:text-ns-ink"
+                  className="whitespace-nowrap rounded-full px-3.5 py-2 text-[14.5px] font-medium text-ns-ink/70 transition-colors duration-200 hover:bg-ns-ink/[0.05] hover:text-ns-ink"
                 >
                   {seccion.label}
                 </a>
@@ -77,12 +78,6 @@ export function NodoNav() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            href="/login"
-            className="hidden rounded-full px-4 py-2 text-[14.5px] font-medium text-ns-ink/75 transition-colors hover:text-ns-ink sm:inline-flex"
-          >
-            Ingresar
-          </Link>
           <a
             href={kickoffHref}
             {...EXTERNO}
@@ -99,7 +94,7 @@ export function NodoNav() {
             aria-expanded={open}
             aria-controls="nodo-menu"
             aria-label={open ? "Cerrar el menú" : "Abrir el menú"}
-            className="grid size-11 place-items-center rounded-full text-ns-ink transition-colors hover:bg-ns-ink/[0.06] active:scale-[0.96] lg:hidden"
+            className="grid size-11 place-items-center rounded-full text-ns-ink transition-colors hover:bg-ns-ink/[0.06] active:scale-[0.96] xl:hidden"
           >
             {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
           </button>
@@ -115,7 +110,7 @@ export function NodoNav() {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.45, ease: EASE }}
-            className="overflow-hidden border-t border-ns-ink/8 lg:hidden"
+            className="overflow-hidden border-t border-ns-ink/8 xl:hidden"
           >
             <ul className="mx-auto max-w-[1360px] px-5 pb-6 pt-3 sm:px-8">
               {SECCIONES.map((seccion, index) => (
@@ -130,14 +125,11 @@ export function NodoNav() {
                   </a>
                 </li>
               ))}
-              <li className="flex flex-wrap gap-3 pt-5">
+              <li className="pt-5">
                 <a href={kickoffHref} {...EXTERNO} className="inline-flex h-12 items-center rounded-full bg-ns-ink px-6 font-semibold text-white">
                   Coordinar un kickoff
                   <span className="sr-only"> (por WhatsApp, se abre en otra pestaña)</span>
                 </a>
-                <Link href="/login" className="inline-flex h-12 items-center rounded-full border border-ns-ink/15 px-6 font-semibold text-ns-ink">
-                  Ingresar
-                </Link>
               </li>
             </ul>
           </motion.nav>

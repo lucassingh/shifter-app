@@ -65,12 +65,12 @@ function Lista({ items, oscura, columnas }: { items: string[]; oscura?: boolean;
   );
 }
 
-/** 05 · Precios: dos partes, las dos a convenir. */
+/** 06 · Precios: dos partes, las dos a convenir. */
 export function NodoPrecios() {
   return (
     <section id="precios" aria-labelledby="precios-titulo" tabIndex={-1} className="relative bg-white outline-none">
       <div className="mx-auto max-w-[1360px] px-5 py-[clamp(6rem,12vw,10rem)] sm:px-8">
-        <Rotulo numero="05">Precios</Rotulo>
+        <Rotulo numero="06">Precios</Rotulo>
         <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-end">
           <Titular
             id="precios-titulo"

@@ -22,10 +22,13 @@ export const EXTERNO = { target: "_blank", rel: "noopener noreferrer" } as const
 /** Portal de un centro real funcionando (marca blanca). */
 export const DEMO_CENTRO = "/nodo-recta";
 
+export const TERMINOS = "/terminos";
+
 export const SECCIONES = [
   { id: "problema", label: "El problema" },
   { id: "solucion", label: "La solución" },
   { id: "producto", label: "El producto" },
+  { id: "caso", label: "Caso de éxito" },
   { id: "como-trabajamos", label: "Cómo trabajamos" },
   { id: "precios", label: "Precios" },
 ] as const;
@@ -207,6 +210,51 @@ export const DETALLES = [
   { titulo: "Dominio propio", texto: "El portal y el panel, en la dirección del centro." },
   { titulo: "Migración incluida", texto: "Traemos pacientes y profesionales del sistema que usan hoy." },
 ];
+
+/* ---------------------------------------------------------- Caso de éxito */
+
+/** Colores del manual de La Recta (los mismos de src/mocks/data/centros/con-recta.ts y de su logo). Solo los usa esta sección. */
+export const RECTA = {
+  /** Verde de la marca: acentos, segunda línea de los títulos, barras. */
+  verde: "#0E7A63",
+  menta: "#2CC4A0",
+  /** Verde tinta: títulos y cifras. */
+  tinta: "#0A3A30",
+  /** El gris verdoso del logo: el texto corrido. */
+  gris: "#4E6660",
+  /** Verde muy claro: fondos de tarjetas. */
+  tint: "#E4F6F0",
+};
+
+/** El centro, según el relevamiento (docs/sistema-actual/relevamiento.md). */
+export const CASO_CENTRO = [
+  { cifra: "43", texto: "profesionales" },
+  { cifra: "35", texto: "especialidades" },
+  { cifra: "64", texto: "obras sociales y prepagas" },
+  { cifra: "16", texto: "áreas en su portal" },
+];
+
+/** Antes, lo que vimos en el relevamiento; después, cómo queda configurado con Nodo Salud. */
+export const CASO_CAMBIOS = [
+  { que: "Números de WhatsApp", antes: "9", despues: "1, el del centro" },
+  { que: "Horario para pedir turno", antes: "De 9 a 13 h", despues: "Las 24 horas" },
+  { que: "Pasos para sacar un turno", antes: "8, desde una computadora", despues: "3, desde el celular" },
+  { que: "Profesionales con turnos online", antes: "37 de 43", despues: "43 de 43" },
+  { que: "Un paciente nuevo", antes: "Lo carga la secretaría", despues: "Se registra solo" },
+  { que: "Obras sociales", antes: "70, con duplicados", despues: "64, una por cobertura" },
+];
+
+/**
+ * Indicadores del caso. OJO: son valores inventados (pedido de Lucas, 18/12),
+ * presentados en la página como proyección. Reemplazarlos por los del panel
+ * de La Recta cuando haya datos reales.
+ */
+export const CASO_RESULTADOS = {
+  tiempo: { antes: 78, antesTexto: "1 h 18 min", despues: 2, despuesTexto: "2 min" },
+  concretados: "+38 %",
+  efectividad: 91,
+  ausentismo: { variacion: "−42 %", antes: "18 %", despues: "10 %" },
+};
 
 /* ---------------------------------------------------------- Cómo trabajamos */
 

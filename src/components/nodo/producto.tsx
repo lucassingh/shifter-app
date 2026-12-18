@@ -1,12 +1,13 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { AnimatePresence, motion, useInView } from "motion/react";
+import { AnimatePresence, motion, useInView, useScroll } from "motion/react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { EASE, Reveal, Titular } from "@/components/portal/motion";
+import { EASE, Reveal, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import { cn } from "@/lib/utils";
 import { DETALLES, FUNCIONES, type Funcion } from "./datos";
+import { GuiaScroll } from "./guia-scroll";
 import { MarcoCelular, MarcoNavegador, Rotulo } from "./marca";
 
 const QUIENES = [...new Set(FUNCIONES.map((funcion) => funcion.quien))];
@@ -195,6 +196,10 @@ function Pantalla({ activa, noche, onNoche }: { activa: number; noche: boolean; 
 export function NodoProducto() {
   const [activa, setActiva] = useState(0);
   const [noche, setNoche] = useState(false);
+  const reduce = useMovimientoReducido();
+  const lista = useRef<HTMLOListElement>(null);
+  // Recorre las funciones: la última se activa cuando su bloque llega al centro de la pantalla.
+  const { scrollYProgress } = useScroll({ target: lista, offset: ["start center", "end center"] });
 
   return (
     <section id="producto" aria-labelledby="producto-titulo" tabIndex={-1} className="relative bg-[#f5f8fc] outline-none">
@@ -214,13 +219,18 @@ export function NodoProducto() {
         </div>
 
         <div className="mt-10 lg:mt-4 lg:grid lg:grid-cols-12 lg:gap-12">
-          <ol className="lg:col-span-4">
+          <ol ref={lista} className="lg:col-span-4">
             {FUNCIONES.map((funcion, index) => (
               <Bloque key={funcion.id} funcion={funcion} index={index} activa={index === activa} onVer={setActiva} noche={noche} />
             ))}
           </ol>
           <div className="hidden lg:col-span-8 lg:block">
             <div className="sticky top-0 flex h-[100svh] flex-col justify-center">
+              {!reduce && (
+                <GuiaScroll progreso={scrollYProgress} fin={(FUNCIONES.length - 0.6) / FUNCIONES.length} className="absolute bottom-[max(1rem,2.5vh)] left-0">
+                  Bajá para ver cada panel
+                </GuiaScroll>
+              )}
               <div className="mb-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[12px] uppercase tracking-[0.16em]" aria-hidden>
                 {QUIENES.map((quien) => (
                   <span key={quien} className={cn("transition-colors duration-300", quien === FUNCIONES[activa].quien ? "text-ns-ink" : "text-ns-ink/35")}>

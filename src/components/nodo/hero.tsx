@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowUpRight, Lock } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Lock } from "lucide-react";
 import { motion, useMotionTemplate, useScroll, useTransform } from "motion/react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRef } from "react";
 import { EASE, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import Magnet from "@/components/portal/react-bits/Magnet";
-import { DEMO_CENTRO, EXTERNO, kickoffHref } from "./datos";
+import { EXTERNO, kickoffHref } from "./datos";
+import { GuiaScroll } from "./guia-scroll";
 import { useNodoLista } from "./intro";
 
 /** El punto final del titular es el nodo de la marca, que late. */
@@ -61,10 +61,9 @@ export function NodoHero() {
           initial={false}
           animate={{ opacity: lista ? 1 : 0, y: lista ? 0 : 12 }}
           transition={{ duration: 0.9, ease: EASE, delay: 0.35 }}
-          className="flex items-center justify-between gap-6 font-mono text-[11.5px] uppercase tracking-[0.2em] text-ns-ink/60 sm:text-[12px]"
+          className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-ns-ink/60 sm:text-[12px]"
         >
           <p>Turnos y gestión para centros de salud</p>
-          <p className="hidden sm:block">Córdoba, Argentina</p>
         </motion.div>
 
         <div className="mt-auto pt-16">
@@ -73,6 +72,7 @@ export function NodoHero() {
             id="inicio-titulo"
             activo={lista}
             delay={0.05}
+            holgura={0.26}
             lineas={[
               "Cada turno,",
               <span key="2" className="block sm:pl-[0.9em] lg:pl-[1.6em]">
@@ -105,12 +105,12 @@ export function NodoHero() {
                   <ArrowUpRight aria-hidden className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </a>
               </Magnet>
-              <Link href={DEMO_CENTRO} className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-ns-ink">
+              <a href="#caso" className="group inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-ns-ink">
                 <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:100%_1.5px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 group-hover:bg-[length:0%_1.5px] group-hover:bg-right-bottom">
                   Ver un centro funcionando
                 </span>
-                <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </Link>
+                <ArrowDown aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-y-0.5" />
+              </a>
             </div>
           </motion.div>
 
@@ -120,13 +120,7 @@ export function NodoHero() {
             transition={{ duration: 1, ease: EASE, delay: 0.7 }}
             className="mt-12 flex items-center gap-6 border-t border-ns-ink/10 pt-5 text-[13.5px] text-ns-ink/62 sm:mt-16"
           >
-            <div aria-hidden className="flex items-center gap-3">
-              <span className="relative h-9 w-[7px]">
-                <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-ns-ink/15" />
-                <span className="absolute left-1/2 top-0 size-[7px] -translate-x-1/2 rounded-full bg-ns-cyan motion-safe:animate-[nodo-baja_2.2s_cubic-bezier(0.65,0,0.35,1)_infinite]" />
-              </span>
-              Bajá para ver el panel
-            </div>
+            <GuiaScroll>Bajá para ver el panel</GuiaScroll>
           </motion.div>
         </div>
       </motion.div>
