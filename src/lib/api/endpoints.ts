@@ -1,35 +1,33 @@
 import { toQueryString, type ApiRequest } from "./http";
 import type {
-  ActivityPoint,
   AgendaDay,
+  Apariencia,
   AppointmentStatus,
   AppointmentView,
   AppointmentsQuery,
   AvailabilityDay,
   BookingCheckInput,
-  ChannelShare,
-  ChatMessage,
-  Conversation,
-  ConversationStatus,
-  ConversationSummary,
+  CambiosCentro,
+  CentroPlataforma,
+  CentroPropio,
+  Consultorio,
   CreateAppointmentInput,
   CreateAppointmentResult,
-  DashboardStat,
   Insurance,
+  InsuranceInput,
   Notification,
+  NuevoCentroInput,
   OverviewStats,
   Paginated,
   PatientSummary,
   PatientsQuery,
+  PlataformaResumen,
+  ProfesionalInput,
   ProfessionalSummary,
-  RecordItem,
-  RecordsQuery,
-  Reminder,
-  ReminderStats,
   ReportData,
   RuleCheck,
   Specialty,
-  WaitlistEntry,
+  SpecialtyInput,
 } from "./types";
 
 const json = (body: unknown, method = "POST"): RequestInit => ({
@@ -48,14 +46,30 @@ export function createApi(request: ApiRequest) {
 
     specialties: {
       list: () => request<Specialty[]>("/specialties"),
+      /** Secretaría: alta, edición y baja (409 si algún profesional la tiene). */
+      create: (input: SpecialtyInput) => request<Specialty>("/specialties", json(input)),
+      update: (id: string, input: SpecialtyInput) =>
+        request<Specialty>(`/specialties/${encodeURIComponent(id)}`, json(input, "PATCH")),
+      remove: (id: string) => request<{ ok: true }>(`/specialties/${encodeURIComponent(id)}`, { method: "DELETE" }),
     },
     insurances: {
       list: (q?: string) => request<Insurance[]>(`/insurances${toQueryString({ q })}`),
+      /** Secretaría: alta, edición y baja (409 si está en uso). */
+      create: (input: InsuranceInput) => request<Insurance>("/insurances", json(input)),
+      update: (id: string, input: InsuranceInput) =>
+        request<Insurance>(`/insurances/${encodeURIComponent(id)}`, json(input, "PATCH")),
+      remove: (id: string) => request<{ ok: true }>(`/insurances/${encodeURIComponent(id)}`, { method: "DELETE" }),
     },
     professionals: {
       list: (query: { q?: string; specialtyId?: string; insuranceId?: string } = {}) =>
         request<ProfessionalSummary[]>(`/professionals${toQueryString(query)}`),
       get: (id: string) => request<ProfessionalSummary>(`/professionals/${encodeURIComponent(id)}`),
+      /** Secretaría: alta, edición y baja (409 si tiene turnos por delante). */
+      create: (input: ProfesionalInput) => request<ProfessionalSummary>("/professionals", json(input)),
+      update: (id: string, input: ProfesionalInput) =>
+        request<ProfessionalSummary>(`/professionals/${encodeURIComponent(id)}`, json(input, "PATCH")),
+      remove: (id: string) =>
+        request<{ ok: true }>(`/professionals/${encodeURIComponent(id)}`, { method: "DELETE" }),
       availability: (professionalId: string, from?: string, days = 21) =>
         request<AvailabilityDay[]>(`/availability${toQueryString({ professionalId, from, days })}`),
     },
@@ -67,9 +81,15 @@ export function createApi(request: ApiRequest) {
       list: (query: AppointmentsQuery = {}) =>
         request<Paginated<AppointmentView>>(`/appointments${toQueryString(query)}`),
       get: (id: string) => request<AppointmentView>(`/appointments/${encodeURIComponent(id)}`),
-      /** Cambia el estado. Si se cancela un turno futuro, se ofrece a la lista de espera. */
-      update: (id: string, changes: { status?: AppointmentStatus; notes?: string }) =>
-        request<{ appointment: AppointmentView; waitlistOffer: WaitlistEntry | null }>(
+      /**
+       * Cambia el estado, reprograma (date + time) o avisa "que pase" (call).
+       * Lo que puede cambiar cada rol lo decide la API.
+       */
+      update: (
+        id: string,
+        changes: { status?: AppointmentStatus; notes?: string; call?: boolean; date?: string; time?: string },
+      ) =>
+        request<{ appointment: AppointmentView }>(
           `/appointments/${encodeURIComponent(id)}`,
           json(changes, "PATCH"),
         ),
@@ -85,41 +105,29 @@ export function createApi(request: ApiRequest) {
       /** 404 si el DNI no está registrado. */
       lookup: (dni: string) => request<PatientSummary>(`/patients/lookup${toQueryString({ dni })}`),
     },
-    waitlist: {
-      list: () => request<WaitlistEntry[]>("/waitlist"),
-      offer: (id: string) =>
-        request<WaitlistEntry>(`/waitlist/${encodeURIComponent(id)}/offer`, { method: "POST" }),
-    },
-    conversations: {
-      list: () => request<ConversationSummary[]>("/conversations"),
-      get: (id: string) => request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
-      reply: (id: string, text: string) =>
-        request<ChatMessage>(`/conversations/${encodeURIComponent(id)}/messages`, json({ text })),
-      setStatus: (id: string, status: ConversationStatus) =>
-        request<Conversation>(`/conversations/${encodeURIComponent(id)}/status`, json({ status })),
-    },
-    reminders: {
-      list: (status?: Reminder["status"], limit?: number) =>
-        request<Reminder[]>(`/reminders${toQueryString({ status, limit })}`),
-      stats: () => request<ReminderStats>("/reminders/stats"),
-    },
     notifications: {
       list: () => request<Notification[]>("/notifications"),
       markAllRead: () =>
         request<{ updated: number }>("/notifications/read-all", { method: "POST" }),
     },
 
-    /** Datos de ejemplo del starter: se retiran cuando el Inicio nuevo los reemplaza. */
-    dashboard: {
-      stats: () => request<DashboardStat[]>("/dashboard/stats"),
-      activity: (days = 30) =>
-        request<ActivityPoint[]>(`/dashboard/activity${toQueryString({ days })}`),
-      channels: () => request<ChannelShare[]>("/dashboard/channels"),
+    /** El centro de la sesión: datos, apariencia y consultorios. */
+    centro: {
+      get: () => request<CentroPropio>("/centro"),
+      updateApariencia: (apariencia: Apariencia & { restablecer?: boolean }) =>
+        request<CentroPropio>("/centro/apariencia", json(apariencia, "PATCH")),
+      addConsultorio: (input: { nombre: string; piso?: string }) =>
+        request<Consultorio>("/centro/consultorios", json(input)),
     },
-    records: {
-      list: (query: RecordsQuery = {}) =>
-        request<Paginated<RecordItem>>(`/records${toQueryString(query)}`),
-      get: (id: string) => request<RecordItem>(`/records/${encodeURIComponent(id)}`),
+
+    /** Superadmin: los centros como cuentas, sin datos de pacientes. */
+    plataforma: {
+      resumen: () => request<PlataformaResumen>("/plataforma/resumen"),
+      centros: () => request<CentroPlataforma[]>("/plataforma/centros"),
+      crear: (input: NuevoCentroInput) =>
+        request<CentroPlataforma & { accesoSecretaria: string }>("/plataforma/centros", json(input)),
+      actualizar: (id: string, cambios: CambiosCentro) =>
+        request<CentroPlataforma>(`/plataforma/centros/${encodeURIComponent(id)}`, json(cambios, "PATCH")),
     },
   };
 }

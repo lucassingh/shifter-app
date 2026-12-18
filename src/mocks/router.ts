@@ -1,8 +1,12 @@
-import type { ActivityPoint, Paginated, RecordItem, RecordStatus } from "@/lib/api/types";
-import { normalizeText } from "@/lib/utils";
+import { defineAbilityFor } from "@/lib/permisos";
+import { readCookie, resolveSession } from "@/lib/session/resolve";
+import { SESSION_COOKIE } from "@/lib/session/token";
+import { catalogoRoutes } from "./catalogo-routes";
+import { centroRoutes } from "./centro-routes";
 import { MOCK_API_PREFIX } from "./constants";
-import { getDb } from "./db";
-import { errorResponse, readInt, type Route } from "./http";
+import { getCentro, getDb } from "./db";
+import { errorResponse, type Route } from "./http";
+import { plataformaRoutes } from "./plataforma-routes";
 import { turneroRoutes } from "./turnero-routes";
 
 export { MOCK_API_PREFIX };
@@ -11,102 +15,20 @@ export { MOCK_API_PREFIX };
  * Router de la API simulada. Lo usan el Route Handler (/api/mock/*, para el
  * navegador) y lib/api/server.ts (en proceso, para Server Components).
  *
+ * Aislamiento entre centros: cada pedido se resuelve con la sesión de la
+ * cookie. El centro y el rol salen de ahí; una ruta de centro recibe solo la
+ * base de ese centro, y el superadmin no entra a ninguna (no ve pacientes).
+ *
+ * Permisos: cada ruta declara el suyo y se chequea con la tabla única de
+ * src/lib/permisos antes del handler. Lo que depende del registro (sus turnos,
+ * sus pacientes) lo filtra el handler con la misma tabla.
+ *
  * Variables de entorno:
  *   MOCK_API_DELAY_MS      latencia base en ms (default 350, con ±30 % de variación)
  *   MOCK_API_FAILURE_RATE  probabilidad de 0 a 1 de responder 503 (default 0)
  */
 
-
-const RECORD_STATUSES: RecordStatus[] = ["active", "review", "paused", "done"];
-
-
-const routes: Route[] = [
-  ...turneroRoutes,
-  {
-    method: "GET",
-    pattern: /^\/dashboard\/stats$/,
-    handler: () => Response.json(getDb().stats),
-  },
-  {
-    method: "GET",
-    pattern: /^\/dashboard\/activity$/,
-    handler: ({ url }) => {
-      const series = getDb().activity;
-      const days = readInt(url.searchParams.get("days"), series.length, series.length);
-      const today = new Date();
-      today.setUTCHours(0, 0, 0, 0);
-
-      const points: ActivityPoint[] = series.slice(-days).map((value, index, list) => {
-        const date = new Date(today);
-        date.setUTCDate(today.getUTCDate() - (list.length - 1 - index));
-        return { date: date.toISOString().slice(0, 10), value };
-      });
-      return Response.json(points);
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/dashboard\/channels$/,
-    handler: () => Response.json(getDb().channels),
-  },
-  {
-    method: "GET",
-    pattern: /^\/records$/,
-    handler: ({ url }) => {
-      const query = normalizeText(url.searchParams.get("q")?.trim() ?? "");
-      const status = url.searchParams.get("status") as RecordStatus | null;
-      const pageSize = readInt(url.searchParams.get("pageSize"), 10, 50);
-
-      const rows = getDb()
-        .records.filter((record) =>
-          query
-            ? normalizeText(`${record.name} ${record.category} ${record.owner}`).includes(query)
-            : true,
-        )
-        .filter((record) =>
-          status && RECORD_STATUSES.includes(status) ? record.status === status : true,
-        )
-        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-
-      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-      const page = Math.min(readInt(url.searchParams.get("page"), 1), totalPages);
-      const result: Paginated<RecordItem> = {
-        data: rows.slice((page - 1) * pageSize, page * pageSize),
-        page,
-        pageSize,
-        total: rows.length,
-        totalPages,
-      };
-      return Response.json(result);
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/records\/([^/]+)$/,
-    handler: ({ params: [id] }) => {
-      const record = getDb().records.find((item) => item.id === decodeURIComponent(id));
-      return record ? Response.json(record) : errorResponse(404, `No existe el registro ${id}.`);
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/notifications$/,
-    handler: () =>
-      Response.json(
-        getDb().notifications.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      ),
-  },
-  {
-    method: "POST",
-    pattern: /^\/notifications\/read-all$/,
-    handler: () => {
-      const db = getDb();
-      const updated = db.notifications.filter((item) => !item.read).length;
-      db.notifications = db.notifications.map((item) => ({ ...item, read: true }));
-      return Response.json({ updated });
-    },
-  },
-];
+const routes: Route[] = [...turneroRoutes, ...centroRoutes, ...catalogoRoutes, ...plataformaRoutes];
 
 function simulateLatency() {
   const base = Number(process.env.MOCK_API_DELAY_MS ?? 350);
@@ -129,9 +51,23 @@ export async function handleMockRequest(request: Request): Promise<Response> {
     return errorResponse(503, "La API simulada falló a propósito (MOCK_API_FAILURE_RATE).");
   }
 
-  for (const route of routes) {
-    const match = route.method === request.method ? path.match(route.pattern) : null;
-    if (match) return route.handler({ url, params: match.slice(1), request });
+  const route = routes.find((item) => item.method === request.method && item.pattern.test(path));
+  if (!route) return errorResponse(404, `No existe ${request.method} ${path} en la API simulada.`);
+  const params = (path.match(route.pattern) ?? []).slice(1);
+
+  const session = resolveSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
+  if (!session) return errorResponse(401, "Tu sesión venció. Volvé a ingresar.");
+  const actor = session.user;
+  const ability = defineAbilityFor(actor);
+
+  if (route.scope === "plataforma") {
+    if (!ability.can(...route.permiso)) return errorResponse(403, "Solo el equipo de Nodo Salud administra la plataforma.");
+    return route.handler({ url, params, request, actor, ability });
   }
-  return errorResponse(404, `No existe ${request.method} ${path} en la API simulada.`);
+
+  // Aislamiento: la base es la del centro de la sesión. Sin centro (superadmin), no hay datos de ninguno.
+  const centro = getCentro(actor.centroId);
+  if (!centro) return errorResponse(403, "Los datos de cada centro los ve solo su gente.");
+  if (!ability.can(...route.permiso)) return errorResponse(403, "Tu usuario no tiene permiso para esto.");
+  return route.handler({ url, params, request, actor, ability, db: getDb(centro.id), centro });
 }

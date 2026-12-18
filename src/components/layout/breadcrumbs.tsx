@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { useCurrentUser } from "@/components/layout/user-provider";
+import { useBrand, useCurrentUser } from "@/components/layout/user-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBreadcrumbs } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export function Breadcrumbs() {
 
 function BreadcrumbTrail() {
   const pathname = usePathname();
-  const crumbs = getBreadcrumbs(pathname, useCurrentUser()?.role);
+  const crumbs = getBreadcrumbs(pathname, useCurrentUser()?.role, useBrand()?.name);
 
   return (
     <nav aria-label="Ruta de navegación" className="min-w-0">

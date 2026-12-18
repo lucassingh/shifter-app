@@ -3,10 +3,10 @@ import {
   CalendarClock,
   CalendarPlus,
   ChevronRight,
+  DoorOpen,
   Gauge,
-  Hourglass,
-  MessageCircle,
   Moon,
+  Palette,
   Stethoscope,
   UserPlus,
   UserRoundX,
@@ -21,27 +21,67 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api/server";
 import type { AppointmentView } from "@/lib/api/types";
-import { addDays, businessNowTime, capitalize, formatCompactCurrency, formatDuration, formatRelativeDay } from "@/lib/dates";
+import { addDays, businessNowTime, capitalize, formatCompactCurrency, formatRelativeDay } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
-import type { Role, SessionUser } from "@/lib/session/users";
+import type { SessionUser } from "@/lib/session/users";
 import { DailyChannelsChart, Stat } from "./pieces";
 
 const points = (value: number) => `${value > 0 ? "+" : "−"}${Math.abs(Math.round(value * 1000) / 10).toLocaleString("es-AR")} pp`;
 
 /* ---------------------------------------------------------------- Dirección */
 
+const PASOS = [
+  { icon: Palette, titulo: "Tu marca", texto: "Color, logo y favicon: el panel, el ingreso y la pestaña con tu identidad.", href: "/dashboard/apariencia", accion: "Cargar apariencia" },
+  { icon: DoorOpen, titulo: "Consultorios", texto: "Dónde atiende cada profesional. El paciente lo ve en su turno.", href: "/dashboard/consultorios", accion: "Sumar consultorios" },
+  { icon: Stethoscope, titulo: "Profesionales", texto: "Agenda, coberturas y reglas. Con el primero, ya se pueden dar turnos.", href: "/dashboard/profesionales/nuevo", accion: "Dar de alta un profesional" },
+];
+
+function PrimerosPasos() {
+  return (
+    <section aria-labelledby="primeros-pasos" className="space-y-4">
+      <div>
+        <h2 id="primeros-pasos" className="font-semibold tracking-tight">Primeros pasos</h2>
+        <p className="text-sm text-muted-foreground">Tres cosas y el centro queda listo para dar turnos.</p>
+      </div>
+      <ol className="grid gap-4 md:grid-cols-3">
+        {PASOS.map(({ icon: Icon, titulo, texto, href, accion }, index) => (
+          <li key={href}>
+            <Card className="flex h-full flex-col p-5">
+              <div className="flex items-center justify-between">
+                <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Icon aria-hidden className="size-5" />
+                </span>
+                <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
+              </div>
+              <p className="mt-4 font-semibold">{titulo}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{texto}</p>
+              <Button variant={index === 2 ? "primary" : "outline"} size="sm" className="mt-5 w-full" asChild>
+                <Link href={href}>{accion}</Link>
+              </Button>
+            </Card>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export async function AdminHome({ today }: { today: string }) {
-  const [overview, report, upcoming, conversations] = await Promise.all([
+  const [overview, report, upcoming, professionals] = await Promise.all([
     api.overview(),
     api.reports(30),
     api.appointments.list({ date: today, pageSize: 100 }),
-    api.conversations.list(),
+    api.professionals.list(),
   ]);
   const nowTime = businessNowTime();
   const next = upcoming.data
     .filter((item) => item.time >= nowTime && ["pending", "confirmed", "checked-in"].includes(item.status))
     .slice(0, 7);
-  const needsHuman = conversations.filter((item) => item.status === "needs-human");
+  const waiting = upcoming.data.filter((item) => item.status === "checked-in");
+  const online = professionals.filter((item) => item.bookingMode === "online").length;
+
+  // Centro recién dado de alta: todavía no hay a quién darle turnos.
+  if (professionals.length === 0) return <PrimerosPasos />;
 
   return (
     <>
@@ -67,9 +107,6 @@ export async function AdminHome({ today }: { today: string }) {
               <CardTitle>Turnos por día y canal</CardTitle>
               <CardDescription>Últimos 30 días. WhatsApp y web ya son la mayoría de las reservas.</CardDescription>
             </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard/reportes">Ver reportes</Link>
-            </Button>
           </CardHeader>
           <CardContent>
             <DailyChannelsChart data={report.daily} />
@@ -80,40 +117,41 @@ export async function AdminHome({ today }: { today: string }) {
           <Card className="p-5">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <MessageCircle aria-hidden className="size-5" />
+                <DoorOpen aria-hidden className="size-5" />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-semibold">WhatsApp del centro</p>
+                <p className="font-semibold">Sala de espera</p>
                 <p className="text-sm text-muted-foreground">
-                  El asistente responde en {formatDuration(overview.medianFirstResponseSeconds)}.{" "}
-                  {needsHuman.length > 0 ? `${needsHuman.length} conversación necesita a alguien de recepción.` : "Nada pendiente."}
+                  {waiting.length === 0
+                    ? "No hay nadie esperando ahora."
+                    : `${waiting.length} ${waiting.length === 1 ? "paciente llegó y espera" : "pacientes llegaron y esperan"}. El profesional avisa cuándo pasan.`}
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-              <Link href="/dashboard/whatsapp">Abrir bandeja</Link>
+              <Link href="/dashboard/agenda">Abrir la agenda</Link>
             </Button>
           </Card>
           <Card className="p-5">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/25 text-foreground">
-                <Hourglass aria-hidden className="size-5" />
+                <Stethoscope aria-hidden className="size-5" />
               </span>
               <div className="space-y-1">
-                <p className="font-semibold">Lista de espera</p>
+                <p className="font-semibold">Profesionales</p>
                 <p className="text-sm text-muted-foreground">
-                  {overview.waitlistWaiting} pacientes esperan un lugar. Cuando alguien cancela, se les ofrece solo.
+                  {online} con agenda online. Dar de alta uno nuevo lleva un minuto y ya puede recibir turnos.
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-              <Link href="/dashboard/lista-de-espera">Ver lista</Link>
+              <Link href="/dashboard/profesionales/nuevo">Dar de alta un profesional</Link>
             </Button>
           </Card>
         </div>
       </div>
 
-      <UpcomingList title="Próximos turnos de hoy" items={next} role="admin" today={today} emptyText="No quedan turnos por hoy." showProfessional />
+      <UpcomingList title="Próximos turnos de hoy" items={next} vista="equipo" today={today} emptyText="No quedan turnos por hoy." showProfessional />
     </>
   );
 }
@@ -141,7 +179,7 @@ export async function ProfessionalHome({ user, today }: { user: SessionUser; tod
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <UpcomingList title="Tu agenda de hoy" items={active} role="professional" today={today} emptyText="Hoy no tenés turnos." />
+          <UpcomingList title="Tu agenda de hoy" items={active} vista="equipo" today={today} emptyText="Hoy no tenés turnos." />
         </div>
         <Card className="space-y-4 p-5">
           <p className="font-semibold">Próximo turno libre</p>
@@ -153,9 +191,6 @@ export async function ProfessionalHome({ user, today }: { user: SessionUser; tod
           <div className="flex flex-col gap-2">
             <Button asChild>
               <Link href="/dashboard/agenda"><CalendarClock />Ver mi agenda</Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/dashboard/nuevo-turno"><CalendarPlus />Dar un sobreturno</Link>
             </Button>
           </div>
         </Card>
@@ -175,7 +210,10 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
   ]);
   const active = upcoming.data.filter((item) => ["pending", "confirmed"].includes(item.status));
   const [next, ...rest] = active;
-  const featured = professionals.filter((item) => ["bilbao", "bourdichon", "mapeo-lunares"].includes(item.id));
+  // Mis profesionales: con quienes ya se atendió o tiene turno; si no hay, los de más demanda.
+  const mine = new Set([...upcoming.data, ...past.data].map((item) => item.professionalId));
+  const seen = professionals.filter((item) => mine.has(item.id));
+  const featured = (seen.length ? seen : professionals.toSorted((a, b) => b.occupancy - a.occupancy)).slice(0, 4);
 
   return (
     <>
@@ -191,7 +229,7 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
               <p className="text-muted-foreground">{next.professionalName} · {next.specialtyName} · {next.insuranceName}</p>
               <AppointmentStatusBadge status={next.status} />
             </div>
-            <AppointmentSheet appointment={next} role="patient" today={today}>
+            <AppointmentSheet appointment={next} today={today}>
               <Button size="lg">{next.status === "pending" ? "Confirmar o cancelar" : "Ver detalle"}</Button>
             </AppointmentSheet>
           </div>
@@ -210,12 +248,14 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          {rest.length > 0 && <UpcomingList title="Otros turnos reservados" items={rest} role="patient" today={today} emptyText="" showProfessional />}
-          <UpcomingList title="Turnos anteriores" items={past.data} role="patient" today={today} emptyText="Todavía no tenés turnos anteriores." showProfessional />
+          {rest.length > 0 && <UpcomingList title="Otros turnos reservados" items={rest} vista="paciente" today={today} emptyText="" showProfessional />}
+          <UpcomingList title="Turnos anteriores" items={past.data} vista="paciente" today={today} emptyText="Todavía no tenés turnos anteriores." showProfessional />
         </div>
         <Card className="p-5">
-          <p className="font-semibold">Dermatología y estética</p>
-          <p className="mt-1 text-sm text-muted-foreground">Reservá directo con el equipo de Bilbao + Bourdichon.</p>
+          <p className="font-semibold">{seen.length ? "Mis profesionales" : "Para empezar"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {seen.length ? "Volvé a reservar con quienes ya te atendieron." : "Los profesionales más elegidos del centro."}
+          </p>
           <ul className="mt-4 space-y-2">
             {featured.map((item) => (
               <li key={item.id}>
@@ -249,14 +289,15 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
 function UpcomingList({
   title,
   items,
-  role,
+  vista,
   today,
   emptyText,
   showProfessional = false,
 }: {
   title: string;
   items: AppointmentView[];
-  role: Role;
+  /** El paciente ve con quién es su turno; el equipo, de quién es. */
+  vista: "paciente" | "equipo";
   today: string;
   emptyText: string;
   showProfessional?: boolean;
@@ -276,16 +317,16 @@ function UpcomingList({
           <ul className="divide-y divide-border">
             {items.map((item) => (
               <li key={item.id}>
-                <AppointmentSheet appointment={item} role={role} today={today}>
+                <AppointmentSheet appointment={item} today={today}>
                   <button type="button" className="flex w-full items-center gap-3 rounded-md py-2.5 text-left text-sm transition-colors hover:bg-muted/60">
                     <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
                       {item.date === today ? item.time : `${formatRelativeDay(item.date, today)} ${item.time}`}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{role === "patient" ? item.professionalName : item.patientName}</span>
+                      <span className="block truncate font-medium">{vista === "paciente" ? item.professionalName : item.patientName}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {showProfessional && role !== "patient" ? `${item.professionalName} · ` : ""}
-                        {role === "patient" ? item.specialtyName : item.insuranceName}
+                        {showProfessional && vista === "equipo" ? `${item.professionalName} · ` : ""}
+                        {vista === "paciente" ? item.specialtyName : item.insuranceName}
                       </span>
                     </span>
                     <AppointmentStatusBadge status={item.status} />

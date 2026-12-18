@@ -1,4 +1,4 @@
-import { CalendarPlus, CircleCheck, MessageCircle, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { CalendarPlus, CircleCheck, MessageCircle, MessageSquareWarning, Pencil, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
@@ -12,20 +12,23 @@ import { api } from "@/lib/api/server";
 import { describeRule } from "@/lib/booking/rules";
 import { addDays, businessToday, capitalize, formatCurrency, formatRelativeDay, formatShortDate } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
-import { getCurrentUser } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 export default async function ProfessionalPage({ params }: PageProps<"/dashboard/profesionales/[id]">) {
   const { id } = await params;
-  const user = await getCurrentUser();
+  // La API devuelve 404 si la sesión no puede ver a este profesional (un profesional solo ve su ficha).
+  const { ability } = await requireAbility("read", "Professional");
   const professional = await api.professionals.get(id).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
 
   const today = businessToday();
-  const isStaff = user.role !== "patient";
+  // El equipo ve indicadores y próximos turnos; el paciente, la cartilla.
+  const isStaff = ability.can("list", "Patient");
+  const puedeSacarTurno = ability.can("create", "Appointment") && professional.bookingMode === "online";
   const [insurances, professionals, availability, upcoming] = await Promise.all([
     api.insurances.list(),
     api.professionals.list(),
@@ -47,14 +50,24 @@ export default async function ProfessionalPage({ params }: PageProps<"/dashboard
         title={professional.displayName}
         description={`${professional.room} · ${professional.license === "—" ? "Servicio del centro" : `Matrícula ${professional.license}`} · Consulta particular ${formatCurrency(professional.privateFee)}`}
         actions={
-          professional.bookingMode === "online" ? (
-            <Button asChild>
-              <Link href={bookHref}>
-                <CalendarPlus />
-                {user.role === "patient" ? "Sacar turno" : "Dar turno"}
-              </Link>
-            </Button>
-          ) : undefined
+          <>
+            {ability.can("update", "Professional") && (
+              <Button variant="outline" asChild>
+                <Link href={`/dashboard/profesionales/${professional.id}/editar`}>
+                  <Pencil />
+                  Editar
+                </Link>
+              </Button>
+            )}
+            {puedeSacarTurno && (
+              <Button asChild>
+                <Link href={bookHref}>
+                  <CalendarPlus />
+                  Sacar turno
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
       <PageBody>
@@ -87,7 +100,7 @@ export default async function ProfessionalPage({ params }: PageProps<"/dashboard
                 <CardHeader>
                   <div>
                     <CardTitle>Próximos turnos libres</CardTitle>
-                    <CardDescription>Tocá un horario para reservarlo.</CardDescription>
+                    <CardDescription>{puedeSacarTurno ? "Tocá un horario para reservarlo." : "Los pacientes los reservan desde el portal o por WhatsApp."}</CardDescription>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -98,12 +111,18 @@ export default async function ProfessionalPage({ params }: PageProps<"/dashboard
                       <ul className="flex flex-wrap gap-2">
                         {day.slots.slice(0, 10).map((time) => (
                           <li key={time}>
-                            <Link
-                              href={`${bookHref}&fecha=${day.date}&hora=${time}`}
-                              className="inline-flex h-9 items-center rounded-lg border border-border-strong bg-surface px-3 text-sm tabular-nums shadow-card transition-[background-color,border-color,scale] duration-150 ease-snappy hover:border-primary hover:bg-primary/10 active:scale-[0.97]"
-                            >
-                              {time}
-                            </Link>
+                            {puedeSacarTurno ? (
+                              <Link
+                                href={`${bookHref}&fecha=${day.date}&hora=${time}`}
+                                className="inline-flex h-9 items-center rounded-lg border border-border-strong bg-surface px-3 text-sm tabular-nums shadow-card transition-[background-color,border-color,scale] duration-150 ease-snappy hover:border-primary hover:bg-primary/10 active:scale-[0.97]"
+                              >
+                                {time}
+                              </Link>
+                            ) : (
+                              <span className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm tabular-nums text-muted-foreground">
+                                {time}
+                              </span>
+                            )}
                           </li>
                         ))}
                       </ul>

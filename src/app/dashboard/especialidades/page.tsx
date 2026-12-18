@@ -1,32 +1,51 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Stethoscope } from "lucide-react";
 import Link from "next/link";
+import { AccionesDeCatalogo, NuevoEnCatalogo } from "@/components/catalogo/catalogo-admin";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api/server";
-import type { SpecialtyArea } from "@/lib/api/types";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
+import { SPECIALTY_AREAS } from "@/lib/turnos/labels";
 
 export const metadata = getRouteMetadata("/dashboard/especialidades");
 
-const AREAS: { id: SpecialtyArea; label: string }[] = [
-  { id: "estetica", label: "Dermatología y estética" },
-  { id: "adultos", label: "Clínica y especialidades de adultos" },
-  { id: "pediatria", label: "Pediatría" },
-  { id: "salud-mental", label: "Terapias y salud mental" },
-  { id: "odontologia", label: "Odontología" },
-  { id: "estudios", label: "Estudios y vacunatorio" },
-];
-
 export default async function SpecialtiesPage() {
-  await requireRole(["admin", "patient"]);
+  const { ability } = await requireAbility("list", "Specialty");
   const [specialties, professionals] = await Promise.all([api.specialties.list(), api.professionals.list()]);
+  const puede = {
+    crear: ability.can("create", "Specialty"),
+    editar: ability.can("update", "Specialty"),
+    borrar: ability.can("delete", "Specialty"),
+  };
+  const cantidad = specialties.length === 1 ? "1 especialidad" : `${specialties.length} especialidades`;
 
   return (
     <>
-      <PageHeader eyebrow="Directorio" title="Especialidades" description={`${specialties.length} especialidades en Bilbao + Bourdichon. Tocá una para ver quién atiende.`} />
+      <PageHeader
+        eyebrow="Directorio"
+        title="Especialidades"
+        description={specialties.length > 0 ? `${cantidad} en el centro. Tocá una para ver quién atiende.` : "Las especialidades que atiende el centro."}
+        actions={puede.crear && specialties.length > 0 ? <NuevoEnCatalogo tipo="especialidad" /> : undefined}
+      />
       <PageBody>
-        {AREAS.map((area) => {
+        {specialties.length === 0 && (
+          <Card className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+              <Stethoscope aria-hidden className="size-5" />
+            </span>
+            <div className="space-y-1">
+              <p className="font-medium">Todavía no hay especialidades</p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                {puede.crear
+                  ? "Cargalas para armar la cartilla y asignarlas a cada profesional."
+                  : "El centro todavía no cargó su cartilla."}
+              </p>
+            </div>
+            {puede.crear && <NuevoEnCatalogo tipo="especialidad" />}
+          </Card>
+        )}
+        {SPECIALTY_AREAS.map((area) => {
           const list = specialties.filter((item) => item.area === area.id);
           if (list.length === 0) return null;
           return (
@@ -42,9 +61,10 @@ export default async function SpecialtiesPage() {
                           <Link href={`/dashboard/profesionales?especialidad=${specialty.id}`} className="font-medium after:absolute after:inset-0 after:rounded-xl">
                             {specialty.name}
                           </Link>
-                          <p className="truncate text-xs text-muted-foreground">{names.join(" · ")}</p>
+                          <p className="truncate text-xs text-muted-foreground">{names.length > 0 ? names.join(" · ") : "Sin profesionales asignados"}</p>
                         </div>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{specialty.professionalCount}</span>
+                        <AccionesDeCatalogo registro={{ tipo: "especialidad", item: specialty }} editar={puede.editar} borrar={puede.borrar} />
                         <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                       </Card>
                     </li>

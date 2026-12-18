@@ -15,26 +15,28 @@
    Contraste: cada `*-foreground` tiene que leerse sobre su color con un
    ratio ≥ 4.5:1. En modo oscuro conviene una versión más clara del color
    de marca con texto oscuro encima.
+
+   Marca blanca: estos valores son los de Nodo Salud (manual de marca,
+   03-color/tokens.css). Un centro con apariencia propia pisa solo el bloque
+   MARCA con sus colores desde el layout del panel (src/lib/brand.ts); lo que
+   no cargó queda con lo de acá.
    ========================================================================== */
 
 :root,
 [data-theme="light"] {
   /* ---- 1. MARCA ---------------------------------------------------------- */
-  /* Bilbao + Bourdichon: topo de la "B", azul de los uniformes y arena. */
-  --primary: #7a6a55;
+  /* Nodo Salud: azul Nodo, tinta y el celeste pulso del isotipo. */
+  --primary: #1f4fd6;
   --primary-foreground: #ffffff;
 
-  --secondary: #26323f;
+  --secondary: #0b1a3a;
   --secondary-foreground: #ffffff;
 
-  --accent: #b6a893;
-  --accent-foreground: #1c1d1f;
-
-  /* Isotipo: pastilla perla con las líneas en arena. */
-  --brand-tile: #efece6;
-  --brand-mark: #a08f76;
+  --accent: #22b3e6;
+  --accent-foreground: #0b1a3a;
 
   /* ---- 2. SUPERFICIES ---------------------------------------------------- */
+  /* Neutras a propósito: sirven igual para el azul de Nodo y para la marca de cada centro. */
   --canvas: #f3f3f5; /* área donde se renderizan las pantallas */
   --surface: #ffffff; /* aside, navbar y cards */
   --popover: #ffffff; /* menús desplegables */
@@ -59,17 +61,14 @@
 
 [data-theme="dark"] {
   /* ---- 1. MARCA ---------------------------------------------------------- */
-  --primary: #c9bba4;
-  --primary-foreground: #1c1608;
+  --primary: #7fa6ff;
+  --primary-foreground: #0b1a3a;
 
-  --secondary: #9fb3c8;
-  --secondary-foreground: #0c1622;
+  --secondary: #e7ecf5;
+  --secondary-foreground: #0b1a3a;
 
-  --accent: #e0d6c6;
-  --accent-foreground: #1c1d1f;
-
-  --brand-tile: #2a2722;
-  --brand-mark: #cbbca4;
+  --accent: #6fd0f5;
+  --accent-foreground: #0b1a3a;
 
   /* ---- 2. SUPERFICIES ---------------------------------------------------- */
   --canvas: #09090b;

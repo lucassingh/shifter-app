@@ -5,14 +5,13 @@ import type { ThemePreference } from "@/lib/preferences";
  * hay que tocar para adaptar el dashboard a un cliente nuevo.
  */
 export const siteConfig = {
-  name: "Bilbao + Bourdichon",
-  tagline: "Gestión de turnos",
-  description:
-    "Turnos online, WhatsApp 24/7 y agenda unificada para Bilbao + Bourdichon.",
-  /** Sede donde atienden los profesionales. */
-  location: "Consultorios de la Recta · Córdoba",
-  /** El isotipo es el componente BrandMark (src/components/brand). */
-  logo: null as string | null,
+  name: "Nodo Salud",
+  tagline: "Turnos para centros de salud",
+  description: "Turnos y gestión para centros de salud. Cada turno, en su lugar.",
+  /** Dominio público: resuelve las URL absolutas de las imágenes para redes (Open Graph). */
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://shifter-app.vercel.app",
+  /** Logo de Nodo Salud; cada centro usa el suyo (src/lib/brand.ts). */
+  logo: "/brand/nodo-salud.svg",
   lang: "es",
   locale: "es-AR",
   /** Zona horaria del negocio: define "hoy" en la agenda y en los turnos. */
@@ -22,5 +21,5 @@ export const siteConfig = {
   defaultTheme: "light" as ThemePreference,
 };
 
-/** Raíz del panel. La landing vive en "/" y la reserva del paciente en "/reservar". */
+/** Raíz del panel. "/" queda reservada para la landing de Nodo Salud (etapa 4 del plan). */
 export const DASHBOARD_HOME = "/dashboard";

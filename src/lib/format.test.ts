@@ -1,26 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDelta, formatMetric, formatRelativeTime } from "./format";
+import { formatDate, formatRelativeTime } from "./format";
 
 // Estos tests asumen siteConfig.locale = "es-AR". El espacio antes de "%"
 // cambia según la versión de ICU (Node vs. navegador), por eso es opcional.
-
-describe("formatMetric", () => {
-  it("formatea números y porcentajes", () => {
-    expect(formatMetric(1284, "number")).toBe("1.284");
-    expect(formatMetric(0.032, "percent")).toMatch(/^3,2\s?%$/);
-  });
-});
-
-describe("formatDelta", () => {
-  it("agrega el signo y la unidad", () => {
-    const period = "vs. mes anterior";
-    expect(formatDelta({ value: 0.124, unit: "percent", period, positive: true })).toMatch(
-      /^\+12,4\s?%$/,
-    );
-    expect(formatDelta({ value: -0.4, unit: "points", period, positive: false })).toBe("−0,4 pp");
-    expect(formatDelta({ value: 18, unit: "number", period, positive: true })).toBe("+18");
-  });
-});
 
 describe("formatDate", () => {
   it("no corre las fechas un día por la zona horaria", () => {

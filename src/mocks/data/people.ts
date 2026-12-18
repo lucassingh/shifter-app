@@ -56,11 +56,12 @@ const SURNAMES = [
   "Nieto", "Oviedo", "Villarreal", "Tissera", "Barrionuevo", "Maldonado", "Rivarola", "Allende",
 ];
 
-const EMAIL_DOMAINS = ["gmail.com", "gmail.com", "gmail.com", "hotmail.com", "yahoo.com.ar", "outlook.com"];
+/** Dominios reservados (.test): ningún mail de la demo puede ser de una persona real. */
+const EMAIL_DOMAINS = ["correo.test", "correo.test", "mail.test", "email.test"];
 
-/** Pacientes de B+B: muchas prepagas (OSDE, Swiss, Omint) y particulares de estética. */
-const INSURANCE_MIX: (readonly [string, number])[] = [
-  ["osde", 22], ["particular", 22], ["swiss-medical", 14], ["omint", 9], ["galeno", 5], ["apross", 5],
+/** Peso de cada cobertura entre los pacientes (Córdoba: muchas prepagas, Apross y particulares). */
+const INSURANCE_WEIGHTS: (readonly [string, number])[] = [
+  ["osde", 22], ["particular", 22], ["swiss-medical", 14], ["omint", 9], ["galeno", 5], ["apross", 12],
   ["sancor", 4], ["medife", 4], ["prevencion", 3], ["avalian", 2], ["jerarquicos", 2], ["pami", 2],
   ["daspu", 1], ["met", 1], ["premed", 1], ["iosfa", 1], ["axesa", 1], ["cpce", 1], ["osapm", 1],
 ];
@@ -130,9 +131,11 @@ export function buildPatient(input: PatientInput): Patient {
   };
 }
 
-/** Pacientes de la demo: chicos, adolescentes y adultos con coberturas reales. */
-export function generatePatients(count: number, today: string, random: Random): Patient[] {
+/** Pacientes de la demo: chicos, adolescentes y adultos con las coberturas que acepta el centro. */
+export function generatePatients(count: number, today: string, random: Random, insuranceIds: string[]): Patient[] {
   const usedDni = new Set<string>();
+  const weights = new Map(INSURANCE_WEIGHTS);
+  const mix = insuranceIds.map((id) => [id, weights.get(id) ?? 0.5] as const);
   const patients: Patient[] = [];
 
   for (let index = 0; index < count; index++) {
@@ -141,12 +144,13 @@ export function generatePatients(count: number, today: string, random: Random): 
     const lastName = random.chance(0.12)
       ? `${random.pick(SURNAMES)} ${random.pick(SURNAMES)}`
       : random.pick(SURNAMES);
-    // Dermatología y estética: casi todos adultos (el Dr. Bilbao atiende desde los 18).
+    // Un centro con pediatría: uno de cada cinco pacientes es chico.
     const age = random.weighted([
-      [random.int(15, 17), 3],
-      [random.int(18, 34), 30],
-      [random.int(35, 54), 42],
-      [random.int(55, 85), 25],
+      [random.int(1, 14), 20],
+      [random.int(15, 17), 4],
+      [random.int(18, 34), 26],
+      [random.int(35, 54), 30],
+      [random.int(55, 85), 20],
     ] as const);
     const birthYear = Number(today.slice(0, 4)) - age - (random.chance(0.5) ? 1 : 0);
     const birthDate = `${birthYear}-${String(random.int(1, 12)).padStart(2, "0")}-${String(random.int(1, 28)).padStart(2, "0")}`;
@@ -155,7 +159,7 @@ export function generatePatients(count: number, today: string, random: Random): 
     while (usedDni.has(dni)) dni = String(Number(dni) + 1);
     usedDni.add(dni);
 
-    let insuranceId = random.weighted(INSURANCE_MIX);
+    let insuranceId = random.weighted(mix);
     if (insuranceId === "pami" && age < 60) insuranceId = "particular";
 
     const createdDaysAgo = random.chance(0.15) ? random.int(0, 29) : random.int(30, 720);
@@ -176,7 +180,7 @@ export function generatePatients(count: number, today: string, random: Random): 
         ),
         dni,
         phone: phone(random),
-        email: age < 15 ? `familia.${stripAccents(lastName.split(" ")[0]).toLowerCase()}@gmail.com` : email,
+        email: age < 15 ? `familia.${stripAccents(lastName.split(" ")[0]).toLowerCase()}@${random.pick(EMAIL_DOMAINS)}` : email,
         today,
         tags: createdDaysAgo < 30 ? ["Nuevo"] : [],
       }),

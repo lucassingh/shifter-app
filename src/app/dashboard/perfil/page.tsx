@@ -1,18 +1,13 @@
-import { KeyRound, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
+import { Ban, KeyRound, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRouteMetadata } from "@/lib/navigation";
+import { LIMITES, permisosDe } from "@/lib/permisos";
 import { getCurrentUser } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/perfil");
-
-const PERMISSIONS = {
-  admin: ["Todo el centro: agenda, turnos, pacientes y reportes", "WhatsApp, recordatorios y lista de espera", "Configuración del centro"],
-  professional: ["Tu agenda y tus turnos", "Fichas de tus pacientes", "Dar sobreturnos en tu agenda"],
-  patient: ["Sacar, confirmar y cancelar tus turnos", "Ver la cartilla de profesionales", "Tus datos y tu historial"],
-} as const;
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
@@ -36,10 +31,16 @@ export default async function ProfilePage() {
                 <CardDescription>Los permisos dependen del rol: cada persona ve solo lo que necesita.</CardDescription>
               </div>
             </CardHeader>
-            <CardContent>
+            {/* Las mismas frases que definen los permisos del sistema (src/lib/permisos): no hay otra lista. */}
+            <CardContent className="space-y-4">
               <ul className="space-y-2 text-sm">
-                {PERMISSIONS[user.role].map((item) => (
+                {permisosDe(user.role).map((item) => (
                   <li key={item} className="flex gap-2"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />{item}</li>
+                ))}
+              </ul>
+              <ul className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+                {LIMITES[user.role].map((item) => (
+                  <li key={item} className="flex gap-2"><Ban aria-hidden className="mt-0.5 size-4 shrink-0" />{item}</li>
                 ))}
               </ul>
             </CardContent>

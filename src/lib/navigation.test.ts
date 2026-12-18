@@ -1,8 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { navigation, userNavigation, type NavLink } from "@/config/navigation";
+import { navigation, navigationFor, userNavigation, type NavLink } from "@/config/navigation";
+import type { Role } from "@/lib/api/types";
 import { DASHBOARD_HOME, siteConfig } from "@/config/site";
+import { defineAbilityFor } from "@/lib/permisos";
+import { usuarioDePrueba } from "@/test/usuarios";
 import { findRoute, getBreadcrumbs, getRouteMetadata, isActivePath } from "./navigation";
 
 // Las expectativas salen de config/navigation.ts: siguen valiendo al rebrandear.
@@ -12,6 +15,13 @@ const links: NavLink[] = [
   ...items.flatMap((item) => (item.items ? item.items : [item])),
   ...userNavigation,
 ];
+
+/** Los href del aside que ve un rol, con sus permisos reales. */
+const hrefsDe = (role: Role) =>
+  navigationFor(defineAbilityFor(usuarioDePrueba(role)), role)
+    .flatMap((section) => section.items)
+    .flatMap((item) => (item.items ? item.items : [item]))
+    .map((l) => l.href);
 
 describe("config/navigation", () => {
   it("cada href tiene su page.tsx en src/app", () => {
@@ -24,9 +34,33 @@ describe("config/navigation", () => {
     expect(missing, "Creá estas pantallas o quitalas de la navegación").toEqual([]);
   });
 
-  it("no repite hrefs dentro del aside", () => {
-    const hrefs = items.flatMap((item) => (item.items ? item.items : [item])).map((l) => l.href);
+  it.each<Role>(["superadmin", "admin", "professional", "patient"])("no repite hrefs en el aside de %s", (role) => {
+    const hrefs = hrefsDe(role);
+    expect(hrefs.length).toBeGreaterThan(0);
     expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
+  it("el superadmin no tiene pantallas con datos de pacientes", () => {
+    const hrefs = hrefsDe("superadmin");
+    for (const href of ["/dashboard/pacientes", "/dashboard/turnos", "/dashboard/agenda"]) expect(hrefs).not.toContain(href);
+  });
+
+  it("solo el paciente ve 'Sacar turno': ni la secretaría ni el profesional dan turnos", () => {
+    expect(hrefsDe("patient")).toContain("/dashboard/nuevo-turno");
+    for (const role of ["superadmin", "admin", "professional"] as const) expect(hrefsDe(role)).not.toContain("/dashboard/nuevo-turno");
+  });
+
+  it("cada rol ve solo lo suyo", () => {
+    expect(hrefsDe("superadmin")).toEqual(["/dashboard", "/dashboard/centros", "/dashboard/alta-centro", "/dashboard/portales"]);
+    expect(hrefsDe("professional")).toEqual(["/dashboard", "/dashboard/agenda", "/dashboard/turnos", "/dashboard/pacientes"]);
+    expect(hrefsDe("patient")).toEqual([
+      "/dashboard",
+      "/dashboard/turnos",
+      "/dashboard/nuevo-turno",
+      "/dashboard/profesionales",
+      "/dashboard/especialidades",
+    ]);
+    expect(hrefsDe("admin")).not.toContain("/dashboard/centros");
   });
 });
 

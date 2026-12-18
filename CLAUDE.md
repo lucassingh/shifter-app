@@ -69,6 +69,23 @@ Todo lo de marca vive en `src/config/`. Orden recomendado:
 - `MOCK_API_DELAY_MS` simula latencia; `MOCK_API_FAILURE_RATE=1` fuerza errores
   para revisar los estados de falla.
 
+## Permisos (roles)
+
+- Una sola tabla: `src/lib/permisos/index.ts` (CASL). Cada rol da acciones
+  sobre sujetos (`can("cancel", turno(t))`), con condición de dueño cuando
+  corresponde ("sus turnos", "sus pacientes"). Cada permiso lleva la frase que
+  se muestra en Mi perfil.
+- Nunca `user.role === …` para decidir qué se puede hacer. Usar:
+  - API simulada: `permiso: [acción, sujeto]` obligatorio en cada ruta, y
+    `ability.can(…)` con el registro dentro del handler (o `visible()`).
+  - Pantallas: `requireAbility(acción, sujeto)` o `getAbility()`.
+  - Navegación: `permiso` en cada item de `config/navigation.ts`.
+  - Cliente: `useAbility()` o `<Can I="…" a="…">`.
+- El ciclo de un turno (qué acción vale en qué estado) está en
+  `src/lib/turnos/ciclo.ts`; quién puede hacerla, en los permisos.
+- El rol solo decide textos (`titleByRole`) y qué inicio se muestra.
+- Al cambiar un permiso: actualizar `permisos.test.ts` y los tests de la API.
+
 ## Tests
 
 - Vitest + Testing Library (jsdom). Los archivos `*.test.ts(x)` van junto al código.
@@ -118,7 +135,6 @@ Las cards son blancas con borde fino (`Card`, `CardHeader`, `CardTitle`,
   `action: { label: "Reintentar", onClick }`; operaciones async con
   `toast.promise(promesa, { loading, success, error })`; acciones reversibles
   con `action: { label: "Deshacer", … }`.
-- Ejemplos en vivo en Ajustes (`components/views/toast-showcase.tsx`).
 - En tests, mockear `@/lib/toast` y verificar las llamadas
   (ver `notifications-menu.test.tsx`).
 

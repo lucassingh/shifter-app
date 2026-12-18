@@ -1,9 +1,9 @@
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Notifications } from "@/components/layout/notifications";
-import { RoleGate } from "@/components/layout/role-gate";
 import { SidebarTrigger } from "@/components/layout/sidebar-trigger";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
+import { Can } from "@/components/layout/user-provider";
 
 export function Topbar() {
   return (
@@ -14,9 +14,9 @@ export function Topbar() {
 
       <div className="ml-auto flex items-center gap-1">
         <ThemeToggle />
-        <RoleGate roles={["admin", "professional"]}>
+        <Can I="list" a="Notification">
           <Notifications />
-        </RoleGate>
+        </Can>
         <span aria-hidden className="mx-2 h-5 w-px bg-border" />
         <UserMenu />
       </div>

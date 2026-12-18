@@ -1,29 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DASHBOARD_HOME } from "@/config/site";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session/token";
+import { ingresoDe, SESSION_COOKIE, verifySessionToken } from "@/lib/session/token";
 
 /**
- * Chequeo optimista de sesión: el panel exige una cookie firmada válida y el
- * login lleva directo al panel si ya hay sesión. La landing y la reserva del
- * paciente son públicas.
+ * Chequeo optimista de sesión: el panel exige una cookie firmada válida. El
+ * login queda abierto aunque haya sesión, para entrar con otro perfil en la
+ * demo. Las landings y los portales de los centros son públicos.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const session = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const session = verifySessionToken(token);
 
   if (pathname.startsWith(DASHBOARD_HOME) && !session) {
-    const login = new URL("/login", request.url);
+    // Vuelve al ingreso por el que había entrado (el del centro), no siempre al de Nodo Salud.
+    const login = new URL(ingresoDe(token), request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
-  }
-
-  if (pathname === "/login" && session) {
-    return NextResponse.redirect(new URL(DASHBOARD_HOME, request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard", "/dashboard/:path*", "/login"],
+  matcher: ["/dashboard", "/dashboard/:path*"],
 };

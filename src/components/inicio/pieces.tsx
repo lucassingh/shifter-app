@@ -39,14 +39,14 @@ const SERIES = [
   { key: "whatsapp", label: "WhatsApp", className: "fill-primary" },
   { key: "web", label: "Web", className: "fill-secondary" },
   { key: "reception", label: "Recepción", className: "fill-accent" },
-  { key: "instagram", label: "Instagram", className: "fill-brand-mark" },
+  { key: "instagram", label: "Instagram", className: "fill-muted-foreground/45" },
 ] as const;
 
 const LEGEND_BG = {
   whatsapp: "bg-primary",
   web: "bg-secondary",
   reception: "bg-accent",
-  instagram: "bg-brand-mark",
+  instagram: "bg-muted-foreground/45",
 } as const;
 
 /** Turnos por día apilados por canal. Accesible: resumen en aria-label y tabla oculta. */

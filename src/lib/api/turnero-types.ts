@@ -35,6 +35,12 @@ export type Insurance = {
   professionalCount: number;
 };
 
+/** Alta o edición de una especialidad (secretaría). */
+export type SpecialtyInput = { name: string; area: SpecialtyArea };
+
+/** Alta o edición de una cobertura (secretaría). "Particular" es fija del sistema. */
+export type InsuranceInput = { name: string; kind: Exclude<InsuranceKind, "particular"> };
+
 export type BookingMode = "online" | "walk-in";
 
 export type ScheduleBlock = {
@@ -176,8 +182,8 @@ export type Appointment = {
   /** Se reservó fuera del horario de atención humana (9 a 13 h, lunes a viernes). */
   bookedAfterHours: boolean;
   reminder: ReminderState;
-  /** Lo ocupó alguien de la lista de espera al liberarse. */
-  fromWaitlist?: boolean;
+  /** Cuándo el profesional avisó "que pase" (el paciente ya estaba en sala). */
+  calledAt?: string;
   notes?: string;
 };
 
@@ -267,93 +273,6 @@ export type BookingCheckInput = {
   birthDate?: string;
 };
 
-export type WaitlistStatus = "waiting" | "offered" | "booked" | "expired";
-
-export type WaitlistEntry = {
-  id: string;
-  patientId: string;
-  patientName: string;
-  patientPhone: string;
-  professionalId: string;
-  professionalName: string;
-  specialtyName: string;
-  /** Preferencia del paciente, en texto ("Martes o jueves por la tarde"). */
-  preference: string;
-  createdAt: string;
-  status: WaitlistStatus;
-  /** Turno ofrecido cuando se liberó un lugar. */
-  offer?: { date: string; time: string; sentAt: string };
-};
-
-export type MessageAuthor = "patient" | "assistant" | "staff";
-
-export type ChatAction = {
-  kind: "booked" | "cancelled" | "rescheduled" | "handoff" | "waitlist" | "confirmed";
-  label: string;
-};
-
-export type ChatMessage = {
-  id: string;
-  author: MessageAuthor;
-  text: string;
-  /** Fecha y hora ISO. */
-  at: string;
-  /** Botones o lista de horarios que mostró el asistente. */
-  options?: string[];
-  /** Acción que ejecutó el asistente (reservó, canceló, derivó). */
-  action?: ChatAction;
-};
-
-export type ConversationStatus = "assistant" | "needs-human" | "human" | "resolved";
-
-export type Conversation = {
-  id: string;
-  patientName: string;
-  phone: string;
-  patientId?: string;
-  status: ConversationStatus;
-  /** Motivo en pocas palabras ("Turno con Bilbao", "Precio de botox"). */
-  topic: string;
-  unread: number;
-  lastMessageAt: string;
-  /** Segundos hasta la primera respuesta. */
-  firstResponseSeconds: number;
-  messages: ChatMessage[];
-};
-
-export type ConversationSummary = Omit<Conversation, "messages"> & { preview: string };
-
-export type ReminderStatus =
-  | "scheduled"
-  | "sent"
-  | "read"
-  | "confirmed"
-  | "cancelled"
-  | "no-answer";
-
-export type Reminder = {
-  id: string;
-  appointmentId: string;
-  patientName: string;
-  professionalName: string;
-  appointmentDate: string;
-  appointmentTime: string;
-  kind: "48h" | "24h";
-  /** Fecha y hora ISO de envío (o programada). */
-  sendAt: string;
-  status: ReminderStatus;
-};
-
-export type ReminderStats = {
-  sent30d: number;
-  confirmedRate: number;
-  cancelledRate: number;
-  /** Turnos liberados por un recordatorio que se volvieron a ocupar. */
-  freedSlotsReused: number;
-  noShowBefore: number;
-  noShowNow: number;
-};
-
 export type OverviewStats = {
   today: { total: number; confirmed: number; checkedIn: number; pending: number; completed: number };
   weekOccupancy: number;
@@ -363,8 +282,6 @@ export type OverviewStats = {
   newPatients30d: number;
   afterHoursShare30d: number;
   revenue30d: number;
-  waitlistWaiting: number;
-  medianFirstResponseSeconds: number;
 };
 
 export type DailyPoint = {

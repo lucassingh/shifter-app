@@ -4,27 +4,22 @@ import type {
   AppointmentStatus,
   BookingCheckInput,
   Channel,
-  ChatMessage,
-  ConversationStatus,
-  ConversationSummary,
   CreateAppointmentInput,
   CreateAppointmentResult,
   DailyPoint,
   OverviewStats,
-  Reminder,
-  ReminderStats,
   ReportData,
-  WaitlistEntry,
 } from "@/lib/api/types";
 import { checkBookingRules, isBlocked } from "@/lib/booking/rules";
 import { addDays, ageOn, businessToday, daysBetween, startOfWeek, weekdayOf } from "@/lib/dates";
+import { aviso, paciente, profesional, turno, type AppAbility } from "@/lib/permisos";
+import { accionHacia, accionValida, type AccionTurno } from "@/lib/turnos/ciclo";
 import { normalizeText } from "@/lib/utils";
 import { NO_SHOW_BASELINE, scheduleSlots } from "./data/appointments";
 import { buildPatient } from "./data/people";
-import { getDb, type MockDb } from "./db";
+import type { MockDb } from "./db";
 import { errorResponse, paginate, readInt, readJson, type Route } from "./http";
 import {
-  ACTIVE_STATUSES,
   availability,
   byDateTime,
   freeSlots,
@@ -93,8 +88,6 @@ function overview(db: MockDb): OverviewStats {
       ? created30.filter((item) => item.bookedAfterHours).length / created30.length
       : 0,
     revenue30d: past30.filter((item) => item.status === "completed").reduce((sum, item) => sum + item.amount, 0),
-    waitlistWaiting: db.waitlist.filter((item) => item.status === "waiting").length,
-    medianFirstResponseSeconds: 4,
   };
 }
 
@@ -205,60 +198,6 @@ function report(db: MockDb, days: number): ReportData {
   };
 }
 
-function reminders(db: MockDb): Reminder[] {
-  const index = indexDb(db);
-  const nowMs = Date.now();
-  const list: Reminder[] = [];
-  for (const item of db.appointments) {
-    const ahead = daysBetween(db.today, item.date);
-    if (ahead < -1 || ahead > 3 || item.status === "completed") continue;
-    const view = toAppointmentView(item, index);
-    for (const kind of ["48h", "24h"] as const) {
-      const offsetDays = kind === "48h" ? 2 : 1;
-      const sendDate = addDays(item.date, -offsetDays);
-      const sendAt = new Date(`${sendDate}T10:00:00-03:00`).toISOString();
-      const sent = new Date(sendAt).getTime() <= nowMs;
-      const status: Reminder["status"] = !sent
-        ? "scheduled"
-        : item.status === "cancelled"
-          ? "cancelled"
-          : item.reminder === "confirmed" || item.status === "confirmed" || item.status === "checked-in"
-            ? kind === "24h" ? "confirmed" : "read"
-            : item.reminder === "no-answer" || item.status === "no-show"
-              ? "no-answer"
-              : "sent";
-      list.push({
-        id: `r-${item.id}-${kind}`,
-        appointmentId: item.id,
-        patientName: view.patientName,
-        professionalName: view.professionalName,
-        appointmentDate: item.date,
-        appointmentTime: item.time,
-        kind,
-        sendAt,
-        status,
-      });
-    }
-  }
-  return list.sort((a, b) => b.sendAt.localeCompare(a.sendAt));
-}
-
-function reminderStats(db: MockDb): ReminderStats {
-  const last30 = db.appointments.filter((item) => inLastDays(db, item.date, 30) && item.date < db.today);
-  const reminded = last30.filter((item) => item.reminder !== "not-sent");
-  const recent = db.appointments.filter(
-    (item) => inLastDays(db, item.date, 14) && item.date < db.today && (item.status === "completed" || item.status === "no-show"),
-  );
-  return {
-    sent30d: reminded.length * 2,
-    confirmedRate: reminded.length ? reminded.filter((item) => item.reminder === "confirmed").length / reminded.length : 0,
-    cancelledRate: reminded.length ? reminded.filter((item) => item.status === "cancelled").length / reminded.length : 0,
-    freedSlotsReused: db.appointments.filter((item) => item.fromWaitlist).length + 23,
-    noShowBefore: NO_SHOW_BASELINE,
-    noShowNow: recent.length ? recent.filter((item) => item.status === "no-show").length / recent.length : 0,
-  };
-}
-
 /* ---------- Reservas ------------------------------------------------------- */
 
 function bookingChecks(db: MockDb, input: BookingCheckInput) {
@@ -280,48 +219,64 @@ function bookingChecks(db: MockDb, input: BookingCheckInput) {
   });
 }
 
-/** Cuando se libera un turno, se le ofrece al primero de la lista de espera. */
-function offerToWaitlist(db: MockDb, appointment: Appointment): WaitlistEntry | undefined {
-  const entry = db.waitlist
-    .filter((item) => item.professionalId === appointment.professionalId && item.status === "waiting")
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  if (!entry) return undefined;
-  entry.status = "offered";
-  entry.offer = { date: appointment.date, time: appointment.time, sentAt: new Date().toISOString() };
-  db.notifications.unshift({
-    id: `n-${Date.now()}`,
-    title: "Lugar ofrecido a la lista de espera",
-    description: `${entry.patientName} recibió por WhatsApp el turno liberado de ${entry.professionalName}.`,
-    createdAt: new Date().toISOString(),
-    read: false,
-  });
-  return entry;
+/* ---------- Alcance ------------------------------------------------------- */
+
+/**
+ * Lo que alcanza a ver quien pide, según los permisos (src/lib/permisos):
+ * la secretaría, todo el centro; el profesional, sus turnos y sus pacientes;
+ * el paciente, sus turnos y su ficha. Es una vista de solo lectura (para listar
+ * y calcular); las escrituras van sobre `db`, después de chequear el permiso
+ * con el registro.
+ */
+function visible(db: MockDb, ability: AppAbility): MockDb {
+  const profesionalesDe = new Map<string, Set<string>>();
+  for (const item of db.appointments) {
+    const set = profesionalesDe.get(item.patientId) ?? new Set<string>();
+    set.add(item.professionalId);
+    profesionalesDe.set(item.patientId, set);
+  }
+  return {
+    ...db,
+    appointments: db.appointments.filter((item) => ability.can("read", turno(item))),
+    patients: db.patients.filter((item) => ability.can("read", paciente(item.id, profesionalesDe.get(item.id) ?? []))),
+    professionals: db.professionals.filter((item) => ability.can("read", profesional(item.id))),
+  };
 }
 
 /* ---------- Rutas ------------------------------------------------------------ */
+
+type AppointmentChanges = { status?: AppointmentStatus; notes?: string; call?: boolean; date?: string; time?: string };
 
 export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/overview$/,
-    handler: () => Response.json(overview(getDb())),
+    scope: "centro",
+    permiso: ["read", "Overview"],
+    handler: ({ db, ability }) => Response.json(overview(visible(db, ability))),
   },
   {
     method: "GET",
     pattern: /^\/reports$/,
-    handler: ({ url }) => Response.json(report(getDb(), readInt(url.searchParams.get("days"), 30, 56))),
+    scope: "centro",
+    permiso: ["read", "Report"],
+    handler: ({ url, db }) => Response.json(report(db, readInt(url.searchParams.get("days"), 30, 56))),
   },
   {
     method: "GET",
     pattern: /^\/specialties$/,
-    handler: () => Response.json(getDb().specialties),
+    scope: "centro",
+    permiso: ["read", "Specialty"],
+    handler: ({ db }) => Response.json(db.specialties),
   },
   {
     method: "GET",
     pattern: /^\/insurances$/,
-    handler: ({ url }) => {
+    scope: "centro",
+    permiso: ["read", "Insurance"],
+    handler: ({ url, db }) => {
       const query = normalizeText(url.searchParams.get("q")?.trim() ?? "");
-      const rows = getDb().insurances.filter((item) =>
+      const rows = db.insurances.filter((item) =>
         query ? normalizeText(`${item.name} ${item.legacyNames.join(" ")}`).includes(query) : true,
       );
       return Response.json(rows);
@@ -330,14 +285,15 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/professionals$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Professional"],
+    handler: ({ url, db, ability }) => {
       const index = indexDb(db);
       const query = normalizeText(url.searchParams.get("q")?.trim() ?? "");
       const specialtyId = url.searchParams.get("specialtyId");
       const insuranceId = url.searchParams.get("insuranceId");
-      const rows = db.professionals
-        .filter((item) => (specialtyId ? item.specialtyIds.includes(specialtyId) : true))
+      const rows = visible(db, ability)
+        .professionals.filter((item) => (specialtyId ? item.specialtyIds.includes(specialtyId) : true))
         .filter((item) => (insuranceId ? item.insuranceIds.includes(insuranceId) : true))
         .filter((item) => {
           if (!query) return true;
@@ -352,10 +308,11 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/professionals\/([^/]+)$/,
-    handler: ({ params: [id] }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Professional"],
+    handler: ({ params: [id], db, ability }) => {
       const professional = db.professionals.find((item) => item.id === decodeURIComponent(id));
-      return professional
+      return professional && ability.can("read", profesional(professional.id))
         ? Response.json(toProfessionalSummary(db, professional, indexDb(db)))
         : errorResponse(404, "No existe ese profesional.");
     },
@@ -363,10 +320,11 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/availability$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Professional"],
+    handler: ({ url, db, ability }) => {
       const professional = db.professionals.find((item) => item.id === url.searchParams.get("professionalId"));
-      if (!professional) return errorResponse(404, "No existe ese profesional.");
+      if (!professional || !ability.can("read", profesional(professional.id))) return errorResponse(404, "No existe ese profesional.");
       const fromParam = url.searchParams.get("from");
       const from = isDate(fromParam) && fromParam > db.today ? fromParam : db.today;
       return Response.json(availability(db, professional, from, readInt(url.searchParams.get("days"), 21, 60)));
@@ -375,8 +333,9 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/agenda$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Agenda"],
+    handler: ({ url, db, ability }) => {
       const index = indexDb(db);
       const dateParam = url.searchParams.get("date");
       const date = isDate(dateParam) ? dateParam : db.today;
@@ -385,8 +344,8 @@ export const turneroRoutes: Route[] = [
 
       const day: AgendaDay = {
         date,
-        professionals: db.professionals
-          .filter((pro) => pro.schedule.some((item) => item.weekday === weekday))
+        professionals: visible(db, ability)
+          .professionals.filter((pro) => pro.schedule.some((item) => item.weekday === weekday))
           .filter((pro) => (specialtyId ? pro.specialtyIds.includes(specialtyId) : true))
           .map((pro) => ({
             id: pro.id,
@@ -411,8 +370,9 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/appointments$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Appointment"],
+    handler: ({ url, db, ability }) => {
       const index = indexDb(db);
       const p = url.searchParams;
       const query = normalizeText(p.get("q")?.trim() ?? "");
@@ -425,8 +385,8 @@ export const turneroRoutes: Route[] = [
       const specialtyId = p.get("specialtyId");
       const patientId = p.get("patientId");
 
-      const rows = db.appointments
-        .filter((item) => (isDate(date) ? item.date === date : true))
+      const rows = visible(db, ability)
+        .appointments.filter((item) => (isDate(date) ? item.date === date : true))
         .filter((item) => (isDate(from) ? item.date >= from : true))
         .filter((item) => (isDate(to) ? item.date <= to : true))
         .filter((item) => (professionalId ? item.professionalId === professionalId : true))
@@ -456,51 +416,98 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/appointments\/([^/]+)$/,
-    handler: ({ params: [id] }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Appointment"],
+    handler: ({ params: [id], db, ability }) => {
       const item = db.appointments.find((row) => row.id === decodeURIComponent(id));
-      return item ? Response.json(toAppointmentView(item, indexDb(db))) : errorResponse(404, "No existe ese turno.");
+      return item && ability.can("read", turno(item))
+        ? Response.json(toAppointmentView(item, indexDb(db)))
+        : errorResponse(404, "No existe ese turno.");
     },
   },
   {
     method: "PATCH",
     pattern: /^\/appointments\/([^/]+)$/,
-    handler: async ({ params: [id], request }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["read", "Appointment"],
+    handler: async ({ params: [id], request, db, actor, ability }) => {
       const item = db.appointments.find((row) => row.id === decodeURIComponent(id));
-      if (!item) return errorResponse(404, "No existe ese turno.");
-      const body = await readJson<{ status?: AppointmentStatus; notes?: string }>(request);
-      if (body?.status && !STATUSES.includes(body.status)) return errorResponse(422, "Estado inválido.");
+      if (!item || !ability.can("read", turno(item))) return errorResponse(404, "No existe ese turno.");
+      const body = (await readJson<AppointmentChanges>(request)) ?? {};
+      if (body.status && !STATUSES.includes(body.status)) return errorResponse(422, "Estado inválido.");
 
-      const wasActive = ACTIVE_STATUSES.has(item.status);
-      if (body?.status) item.status = body.status;
-      if (body?.notes !== undefined) item.notes = body.notes;
-      const waitlistOffer =
-        wasActive && item.status === "cancelled" && item.date >= db.today ? offerToWaitlist(db, item) : undefined;
+      // Cada cambio pedido es una acción del ciclo del turno, con su permiso.
+      const acciones: AccionTurno[] = [];
+      if (body.status) {
+        const accion = accionHacia(body.status);
+        if (!accion) return errorResponse(422, "El turno no puede volver a ese estado.");
+        acciones.push(accion);
+      }
+      if (body.call) acciones.push("call");
+      if (body.date || body.time) acciones.push("reschedule");
+      for (const accion of acciones) {
+        if (!ability.can(accion, turno(item))) return errorResponse(403, "Tu usuario no puede hacer eso con este turno.");
+        if (!accionValida(accion, item, db.today)) return errorResponse(409, "Ese turno ya no se puede cambiar así.");
+      }
+      if (body.notes !== undefined && !ability.can("update", turno(item))) {
+        return errorResponse(403, "Tu usuario no puede anotar en este turno.");
+      }
 
-      return Response.json({ appointment: toAppointmentView(item, indexDb(db)), waitlistOffer: waitlistOffer ?? null });
+      // Reprogramar: otro día u horario del mismo profesional.
+      if (acciones.includes("reschedule")) {
+        if (!isDate(body.date ?? null) || !body.time) return errorResponse(422, "Elegí un día y un horario.");
+        const professional = db.professionals.find((row) => row.id === item.professionalId);
+        if (!professional || !freeSlots(db, professional, body.date as string).includes(body.time)) {
+          return errorResponse(409, "Ese horario ya no está libre. Elegí otro.");
+        }
+        item.date = body.date as string;
+        item.time = body.time;
+        // Si lo mueve el paciente, queda a confirmar; si lo mueve el centro, ya lo acordó con él.
+        item.status = actor.patientId === item.patientId ? "pending" : "confirmed";
+        item.calledAt = undefined;
+      }
+
+      // "Que pase": el profesional llama al paciente que está en sala.
+      if (body.call) item.calledAt = new Date().toISOString();
+      if (body.status) item.status = body.status;
+      if (body.notes !== undefined) item.notes = body.notes;
+
+      if (body.status === "cancelled" && actor.patientId === item.patientId) {
+        notify(db, "Turno cancelado", `${patientName(db, item)} canceló su turno del ${item.date} a las ${item.time}.`, item.professionalId);
+      }
+      return Response.json({ appointment: toAppointmentView(item, indexDb(db)) });
     },
   },
   {
     method: "POST",
     pattern: /^\/booking\/check$/,
-    handler: async ({ request }) => {
+    scope: "centro",
+    permiso: ["create", "Appointment"],
+    handler: async ({ request, db, actor }) => {
       const body = await readJson<BookingCheckInput>(request);
       if (!body?.professionalId || !isDate(body.date) || !body.insuranceId) {
         return errorResponse(422, "Faltan datos para validar el turno.");
       }
-      const checks = bookingChecks(getDb(), body);
+      if (actor.patientId) body.patientId = actor.patientId;
+      const checks = bookingChecks(db, body);
       return checks ? Response.json(checks) : errorResponse(404, "No existe ese profesional.");
     },
   },
   {
     method: "POST",
     pattern: /^\/appointments$/,
-    handler: async ({ request }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["create", "Appointment"],
+    handler: async ({ request, db, actor, ability }) => {
       const body = await readJson<CreateAppointmentInput>(request);
       if (!body?.professionalId || !isDate(body.date) || !body.time || !body.insuranceId) {
         return errorResponse(422, "Faltan datos del turno.");
+      }
+      // El paciente reserva solo para sí y desde la web.
+      if (actor.patientId) {
+        body.patientId = actor.patientId;
+        body.patient = undefined;
+        body.channel = "web";
       }
       const professional = db.professionals.find((item) => item.id === body.professionalId);
       if (!professional) return errorResponse(404, "No existe ese profesional.");
@@ -539,6 +546,10 @@ export const turneroRoutes: Route[] = [
         }
       }
       if (!patient) return errorResponse(422, "Falta el paciente.");
+      if (!ability.can("create", turno({ professionalId: professional.id, patientId: patient.id }))) {
+        if (patientCreated) db.patients.shift();
+        return errorResponse(403, "Tu usuario no puede dar este turno.");
+      }
 
       const checks = bookingChecks(db, {
         professionalId: professional.id,
@@ -573,9 +584,12 @@ export const turneroRoutes: Route[] = [
         createdAt: now.toISOString(),
         bookedAfterHours: body.channel !== "reception" && (hour < 9 || hour >= 13 || weekday === 0 || weekday === 6),
         reminder: "not-sent",
-        notes: body.notes,
+        notes: undefined,
       };
       db.appointments.push(appointment);
+      if (body.channel !== "reception") {
+        notify(db, "Turno nuevo", `${patient.fullName} reservó ${body.channel === "web" ? "desde la web" : "por WhatsApp"} con ${professional.displayName}.`, professional.id);
+      }
 
       const result: CreateAppointmentResult = {
         appointment: toAppointmentView(appointment, indexDb(db)),
@@ -588,13 +602,15 @@ export const turneroRoutes: Route[] = [
   {
     method: "GET",
     pattern: /^\/patients$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["list", "Patient"],
+    handler: ({ url, db, ability }) => {
+      const view = visible(db, ability);
       const index = indexDb(db);
       const query = normalizeText(url.searchParams.get("q")?.trim() ?? "");
       const digits = query.replace(/\D/g, "");
       const insuranceId = url.searchParams.get("insuranceId");
-      const rows = db.patients
+      const rows = view.patients
         .filter((item) => (insuranceId ? item.insuranceId === insuranceId : true))
         .filter((item) => {
           if (!query) return true;
@@ -602,125 +618,79 @@ export const turneroRoutes: Route[] = [
           return normalizeText(`${item.fullName} ${item.email}`).includes(query);
         });
       const page = paginate(rows, readInt(url.searchParams.get("page"), 1), readInt(url.searchParams.get("pageSize"), 20, 100));
-      return Response.json({ ...page, data: page.data.map((item) => toPatientSummary(db, item, index)) });
+      return Response.json({ ...page, data: page.data.map((item) => toPatientSummary(view, item, index)) });
     },
   },
   {
     method: "GET",
     pattern: /^\/patients\/lookup$/,
-    handler: ({ url }) => {
-      const db = getDb();
+    scope: "centro",
+    permiso: ["list", "Patient"],
+    handler: ({ url, db, ability }) => {
       const dni = (url.searchParams.get("dni") ?? "").replace(/\D/g, "");
-      const patient = db.patients.find((item) => item.dni === dni);
+      const view = visible(db, ability);
+      const patient = view.patients.find((item) => item.dni === dni);
       return patient
-        ? Response.json(toPatientSummary(db, patient, indexDb(db)))
+        ? Response.json(toPatientSummary(view, patient, indexDb(db)))
         : errorResponse(404, "No encontramos un paciente con ese DNI.");
     },
   },
   {
     method: "GET",
     pattern: /^\/patients\/([^/]+)$/,
-    handler: ({ params: [id] }) => {
-      const db = getDb();
-      const patient = db.patients.find((item) => item.id === decodeURIComponent(id));
+    scope: "centro",
+    permiso: ["read", "Patient"],
+    handler: ({ params: [id], db, ability }) => {
+      const view = visible(db, ability);
+      const patient = view.patients.find((item) => item.id === decodeURIComponent(id));
       return patient
-        ? Response.json(toPatientSummary(db, patient, indexDb(db)))
+        ? Response.json(toPatientSummary(view, patient, indexDb(db)))
         : errorResponse(404, "No existe ese paciente.");
     },
   },
   {
     method: "GET",
-    pattern: /^\/waitlist$/,
-    handler: () =>
-      Response.json(getDb().waitlist.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))),
+    pattern: /^\/notifications$/,
+    scope: "centro",
+    permiso: ["read", "Notification"],
+    handler: ({ db, ability }) =>
+      Response.json(
+        visibleNotifications(db, ability)
+          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((item) => ({ id: item.id, title: item.title, description: item.description, createdAt: item.createdAt, read: item.read })),
+      ),
   },
   {
     method: "POST",
-    pattern: /^\/waitlist\/([^/]+)\/offer$/,
-    handler: ({ params: [id] }) => {
-      const db = getDb();
-      const entry = db.waitlist.find((item) => item.id === decodeURIComponent(id));
-      if (!entry) return errorResponse(404, "No existe esa entrada.");
-      const professional = db.professionals.find((item) => item.id === entry.professionalId);
-      const [day] = professional ? availability(db, professional, db.today, 30) : [];
-      if (!day) return errorResponse(409, "No hay turnos libres para ofrecer en los próximos 30 días.");
-      entry.status = "offered";
-      entry.offer = { date: day.date, time: day.slots[0], sentAt: new Date().toISOString() };
-      return Response.json(entry);
+    pattern: /^\/notifications\/read-all$/,
+    scope: "centro",
+    permiso: ["update", "Notification"],
+    handler: ({ db, ability }) => {
+      const mine = visibleNotifications(db, ability).filter((item) => !item.read && ability.can("update", aviso(item)));
+      for (const item of mine) item.read = true;
+      return Response.json({ updated: mine.length });
     },
-  },
-  {
-    method: "GET",
-    pattern: /^\/conversations$/,
-    handler: () => {
-      const rows: ConversationSummary[] = getDb()
-        .conversations.map(({ messages, ...rest }) => ({
-          ...rest,
-          preview: messages.at(-1)?.text ?? "",
-        }))
-        .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
-      return Response.json(rows);
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/conversations\/([^/]+)$/,
-    handler: ({ params: [id] }) => {
-      const conversation = getDb().conversations.find((item) => item.id === decodeURIComponent(id));
-      if (!conversation) return errorResponse(404, "No existe esa conversación.");
-      conversation.unread = 0;
-      return Response.json(conversation);
-    },
-  },
-  {
-    method: "POST",
-    pattern: /^\/conversations\/([^/]+)\/messages$/,
-    handler: async ({ params: [id], request }) => {
-      const conversation = getDb().conversations.find((item) => item.id === decodeURIComponent(id));
-      if (!conversation) return errorResponse(404, "No existe esa conversación.");
-      const body = await readJson<{ text?: string }>(request);
-      const text = body?.text?.trim();
-      if (!text) return errorResponse(422, "El mensaje está vacío.");
-      const message: ChatMessage = {
-        id: `m-${Date.now()}`,
-        author: "staff",
-        text,
-        at: new Date().toISOString(),
-      };
-      conversation.messages.push(message);
-      conversation.status = "human";
-      conversation.lastMessageAt = message.at;
-      return Response.json(message, { status: 201 });
-    },
-  },
-  {
-    method: "POST",
-    pattern: /^\/conversations\/([^/]+)\/status$/,
-    handler: async ({ params: [id], request }) => {
-      const conversation = getDb().conversations.find((item) => item.id === decodeURIComponent(id));
-      if (!conversation) return errorResponse(404, "No existe esa conversación.");
-      const body = await readJson<{ status?: ConversationStatus }>(request);
-      const allowed: ConversationStatus[] = ["assistant", "needs-human", "human", "resolved"];
-      if (!body?.status || !allowed.includes(body.status)) return errorResponse(422, "Estado inválido.");
-      conversation.status = body.status;
-      return Response.json(conversation);
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/reminders$/,
-    handler: ({ url }) => {
-      const status = url.searchParams.get("status");
-      const rows = reminders(getDb()).filter((item) => (status ? item.status === status : true));
-      return Response.json(rows.slice(0, readInt(url.searchParams.get("limit"), 120, 400)));
-    },
-  },
-  {
-    method: "GET",
-    pattern: /^\/reminders\/stats$/,
-    handler: () => Response.json(reminderStats(getDb())),
   },
 ];
+
+function visibleNotifications(db: MockDb, ability: AppAbility) {
+  return db.notifications.filter((item) => ability.can("read", aviso(item)));
+}
+
+function patientName(db: MockDb, item: Appointment) {
+  return db.patients.find((row) => row.id === item.patientId)?.fullName ?? "Un paciente";
+}
+
+function notify(db: MockDb, title: string, description: string, professionalId?: string) {
+  db.notifications.unshift({
+    id: `n-${Date.now()}-${db.notifications.length}`,
+    title,
+    description,
+    createdAt: new Date().toISOString(),
+    read: false,
+    professionalId,
+  });
+}
 
 /** Para tests: edad de un paciente de la base. */
 export function patientAge(db: MockDb, patientId: string) {

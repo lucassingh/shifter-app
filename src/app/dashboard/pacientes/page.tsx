@@ -9,44 +9,29 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UrlSearch, UrlSelect } from "@/components/views/url-filters";
 import { api } from "@/lib/api/server";
-import type { Paginated, PatientSummary } from "@/lib/api/types";
 import { businessToday, formatRelativeDay, formatShortDate } from "@/lib/dates";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { alcanzaTodo } from "@/lib/permisos";
+import { requireAbility } from "@/lib/session/current";
 import { withParams } from "@/lib/url";
-import { normalizeText } from "@/lib/utils";
 
 export const metadata = getRouteMetadata("/dashboard/pacientes");
 
 const PAGE_SIZE = 15;
 const str = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
-/** Pacientes de un profesional: los que tienen turnos con él. */
-async function patientsOf(professionalId: string, q: string | undefined, page: number): Promise<Paginated<PatientSummary>> {
-  const pages = await Promise.all([1, 2, 3, 4].map((p) => api.appointments.list({ professionalId, pageSize: 100, page: p })));
-  const ids = [...new Set(pages.flatMap((result) => result.data.map((item) => item.patientId)))];
-  const all = await Promise.all(ids.map((id) => api.patients.get(id)));
-  const term = normalizeText(q ?? "");
-  const filtered = all
-    .filter((item) => !term || normalizeText(`${item.fullName} ${item.dni}`).includes(term))
-    .sort((a, b) => a.lastName.localeCompare(b.lastName, "es"));
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const current = Math.min(page, totalPages);
-  return { data: filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), page: current, pageSize: PAGE_SIZE, total: filtered.length, totalPages };
-}
-
 export default async function PatientsPage({ searchParams }: PageProps<"/dashboard/pacientes">) {
   const params = await searchParams;
-  const user = await requireRole(["admin", "professional"]);
+  const { ability } = await requireAbility("list", "Patient");
+  // La API devuelve solo los pacientes que la sesión puede ver: todos, o los del profesional.
+  const todoElCentro = alcanzaTodo(ability, "read", "Patient");
   const today = businessToday();
   const q = str(params.q);
   const insuranceId = str(params.cobertura);
   const page = Number(str(params.page)) || 1;
 
   const [result, insurances] = await Promise.all([
-    user.role === "professional"
-      ? patientsOf(user.professionalId as string, q, page)
-      : api.patients.list({ q, insuranceId, page, pageSize: PAGE_SIZE }),
+    api.patients.list({ q, insuranceId: todoElCentro ? insuranceId : undefined, page, pageSize: PAGE_SIZE }),
     api.insurances.list(),
   ]);
   const current = { q, cobertura: insuranceId };
@@ -56,18 +41,18 @@ export default async function PatientsPage({ searchParams }: PageProps<"/dashboa
     <>
       <PageHeader
         eyebrow="Directorio"
-        title={user.role === "professional" ? "Mis pacientes" : "Pacientes"}
+        title={todoElCentro ? "Pacientes" : "Mis pacientes"}
         description={
-          user.role === "professional"
-            ? "Pacientes con turnos en tu agenda, con su historial."
-            : "Cada paciente nuevo se da de alta solo al reservar: sin carga manual."
+          todoElCentro
+            ? "Cada paciente nuevo se da de alta solo al reservar: sin carga manual."
+            : "Pacientes con turnos en tu agenda, con su historial."
         }
       />
       <PageBody>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <UrlSearch placeholder="Nombre o DNI" label="Buscar pacientes" />
-            {user.role === "admin" && (
+            {todoElCentro && (
               <UrlSelect
                 param="cobertura"
                 label="Filtrar por cobertura"

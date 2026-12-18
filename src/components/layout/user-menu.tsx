@@ -1,7 +1,9 @@
 "use client";
 
-import { LogOut, Monitor, Moon, Sun, SunMoon } from "lucide-react";
+import { LogOut, Monitor, Moon, RotateCcw, Sun, SunMoon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -20,9 +22,10 @@ import {
 import { userNavigationFor } from "@/config/navigation";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useTheme } from "@/hooks/use-theme";
-import { useCurrentUser } from "@/components/layout/user-provider";
-import { currentUser as fallbackUser } from "@/lib/auth";
+import { useAbility, useCurrentUser } from "@/components/layout/user-provider";
 import type { ThemePreference } from "@/lib/preferences";
+import { resetDemoAction } from "@/lib/session/actions";
+import { toast } from "@/lib/toast";
 
 const themeOptions = [
   { value: "light", label: "Claro", icon: Sun },
@@ -33,7 +36,23 @@ const themeOptions = [
 export function UserMenu() {
   const { theme, setTheme } = useTheme();
   const { signOut } = useSignOut();
-  const currentUser = useCurrentUser() ?? fallbackUser;
+  const currentUser = useCurrentUser();
+  const ability = useAbility();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  if (!currentUser) return null;
+
+  function resetDemo() {
+    startTransition(async () => {
+      const result = await resetDemoAction();
+      if (!result.ok) {
+        toast.error("No pudimos reiniciar la demo");
+        return;
+      }
+      toast.success("Demo reiniciada", { description: "Todos los centros volvieron a sus datos iniciales." });
+      router.refresh();
+    });
+  }
 
   return (
     <DropdownMenu>
@@ -63,7 +82,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          {userNavigationFor(currentUser.role).map((link) => {
+          {userNavigationFor(ability, currentUser.role).map((link) => {
             const Icon = link.icon;
             return (
               <DropdownMenuItem key={link.href} asChild>
@@ -94,6 +113,19 @@ export function UserMenu() {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         </DropdownMenuGroup>
+
+        {ability.can("reset", "Demo") && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              Demo
+            </DropdownMenuLabel>
+            <DropdownMenuItem onSelect={resetDemo}>
+              <RotateCcw aria-hidden />
+              Reiniciar demo
+            </DropdownMenuItem>
+          </>
+        )}
 
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={signOut}>

@@ -4,24 +4,66 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { DASHBOARD_HOME } from "@/config/site";
-import { SESSION_COOKIE, verifySessionToken } from "./token";
-import { findDemoUser, type Role, type SessionUser } from "./users";
+import type { Apariencia } from "@/lib/api/types";
+import { defineAbilityFor, type Accion, type Sujeto } from "@/lib/permisos";
+import { getCentro } from "@/mocks/db";
+import { resolveSession } from "./resolve";
+import { ingresoDe, SESSION_COOKIE } from "./token";
+import type { SessionUser } from "./users";
+
+/** El centro de la sesión, con lo que necesita el panel para vestirse con su marca. */
+export type SessionCentro = {
+  id: string;
+  slug: string;
+  nombre: string;
+  apariencia: Apariencia;
+};
+
+export type Session = {
+  user: SessionUser;
+  /** null para el superadmin: trabaja con la marca de Nodo Salud. */
+  centro: SessionCentro | null;
+  /** Por dónde entró ("nodo" o el slug del centro). */
+  via: string;
+};
+
 
 /**
- * Usuario de la sesión. Lee la cookie, así que solo se llama dentro de un
- * <Suspense> (cacheComponents). El Proxy ya filtró a quien no tiene sesión.
+ * Sesión actual. Lee la cookie, así que solo se llama dentro de un
+ * <Suspense> (cacheComponents). Sin sesión válida, vuelve al login.
  */
-export async function getCurrentUser(): Promise<SessionUser> {
+export async function getSession(): Promise<Session> {
   await connection();
-  const email = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
-  const user = findDemoUser(email);
-  if (!user) redirect("/login");
-  return user;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const resolved = resolveSession(token);
+  if (!resolved) redirect(ingresoDe(token));
+
+  const registro = getCentro(resolved.user.centroId);
+  return {
+    user: resolved.user,
+    via: resolved.via,
+    centro: registro
+      ? { id: registro.id, slug: registro.slug, nombre: registro.nombre, apariencia: registro.apariencia }
+      : null,
+  };
 }
 
-/** Corta el acceso a una pantalla que el rol no puede ver. */
-export async function requireRole(roles: Role[]) {
+export async function getCurrentUser(): Promise<SessionUser> {
+  return (await getSession()).user;
+}
+
+/** Usuario actual y lo que puede hacer (src/lib/permisos). */
+export async function getAbility() {
   const user = await getCurrentUser();
-  if (!roles.includes(user.role)) redirect(DASHBOARD_HOME);
-  return user;
+  return { user, ability: defineAbilityFor(user) };
+}
+
+/**
+ * Corta el acceso a una pantalla sin el permiso que pide: vuelve al inicio.
+ * La API vuelve a chequear cada dato, así que esto es la primera barrera, no la única.
+ */
+export async function requireAbility(accion: Accion, sujeto: Sujeto) {
+  const session = await getAbility();
+  if (!session.ability.can(accion, sujeto)) redirect(DASHBOARD_HOME);
+  return session;
 }

@@ -21,8 +21,6 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-brand-tile: var(--brand-tile);
-  --color-brand-mark: var(--brand-mark);
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -49,6 +47,31 @@
 
   --font-sans: var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-brand-mono), ui-monospace, monospace;
+  --font-display: var(--font-brand-display), var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Color de marca del centro en su portal: lo define el layout de /[centro]. */
+  --color-centro: var(--centro);
+  --color-centro-deep: var(--centro-deep);
+  --color-centro-ink: var(--centro-ink);
+  --color-centro-accent: var(--centro-accent);
+  --color-centro-tint: var(--centro-tint);
+}
+
+/* Nodo Salud: colores fijos de la marca (manual, 03-color). No cambian con el tema. */
+@theme {
+  --color-ns-blue: #1f4fd6;
+  --color-ns-blue-deep: #163a9e;
+  --color-ns-blue-light: #7fa6ff;
+  --color-ns-ice: #e8effe;
+  --color-ns-ink: #0b1a3a;
+  --color-ns-cyan: #22b3e6;
+  --color-ns-cyan-light: #6fd0f5;
+  --color-ns-night: #070f22;
+  --color-carbon: #141619;
+  --color-carbon-800: #1d2024;
+  --color-carbon-line: #2a2e34;
+  --color-carbon-text: #e9ebef;
+  --color-carbon-muted: #a2a8b4;
 }
 
 @theme {
@@ -195,6 +218,25 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
   scrollbar-color: var(--color-border-strong) transparent;
 }
 
+/* Loader del portal. Respaldo por si JavaScript nunca arranca: a los 8 s se va
+   solo. Apenas React toma la página (data-vivo), manda el loader y el respaldo
+   deja de correr, aunque la primera carga tarde (en desarrollo, por ejemplo).
+   Sin JavaScript no se pinta (ver el <noscript> del layout del portal). */
+.portal-intro:not([data-vivo]) {
+  animation: portal-intro-salida 0s linear 8s forwards;
+}
+@keyframes portal-intro-salida {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-intro {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -217,4 +259,86 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
   to {
     transform: translateX(100%);
   }
+}
+
+/*
+ * Portal de un centro con Fraunces (manual de La Recta): los títulos van en
+ * SemiBold con la opción suave y con menos interletrado que Manrope, que es
+ * para lo que están afinadas las clases del portal. Fuera de capas, le gana a
+ * las utilidades de peso y de tracking.
+ */
+[data-tipografia="fraunces-figtree"] .font-display {
+  font-variation-settings: "SOFT" 100;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+[data-tipografia="fraunces-figtree"] .font-display:is([class*="leading-[0.8"], [class*="leading-[0.9"]) {
+  line-height: 1.02;
+}
+/* Botones, links de acción y campos: Figtree, como pide el manual de La Recta. */
+[data-tipografia="fraunces-figtree"] :is(a, button, input, select, textarea).font-display {
+  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+/* Landing de Nodo Salud: el nodo late (punto del titular) y baja (indicador de scroll). */
+@keyframes nodo-late {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes nodo-baja {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(29px);
+    opacity: 0;
+  }
+}
+
+/* Landing de Nodo Salud: ondas con la forma de la puerta y el brillo que deriva (sección La solución). */
+@keyframes nodo-onda {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+@keyframes nodo-deriva {
+  0% {
+    transform: translate(-6%, -4%) scale(1);
+  }
+  100% {
+    transform: translate(7%, 5%) scale(1.12);
+  }
+}
+
+/* Footer de la landing: la luz que sigue al puntero sobre la marca gigante. */
+.nodo-marca-luz {
+  background-image:
+    radial-gradient(circle 0.95em at var(--gx, 50%) var(--gy, 140%), rgb(127 166 255 / 0.95), rgb(31 79 214 / 0.4) 48%, transparent 76%),
+    linear-gradient(180deg, #363b44 0%, #1f2227 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

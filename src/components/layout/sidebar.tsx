@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { useSidebar } from "@/components/layout/sidebar-provider";
-import { useCurrentUser } from "@/components/layout/user-provider";
+import { useAbility, useBrand, useCurrentUser } from "@/components/layout/user-provider";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -67,7 +67,10 @@ export function SidebarContent({
 }: SidebarContentProps) {
   const { collapsed } = useSidebar();
   const user = useCurrentUser();
+  const brand = useBrand();
   const iconOnly = rail && collapsed;
+  // Sin apariencia propia, el panel lleva la marca de Nodo Salud y el centro va en la bajada.
+  const subtitle = brand?.centroName && !brand.own ? `${brand.centroName} · ${user?.roleLabel}` : user?.roleLabel;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -77,13 +80,13 @@ export function SidebarContent({
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-3 rounded-lg"
         >
-          <Logo />
+          <Logo isotipo={brand?.isotipo ?? null} initials={brand?.initials ?? "NS"} />
           <span className={cn("flex min-w-0 flex-col", fadeClass)}>
             <span className="truncate text-sm font-semibold leading-5 tracking-tight">
-              {siteConfig.name}
+              {brand?.name ?? siteConfig.name}
             </span>
             <span className="truncate text-xs leading-4 text-muted-foreground">
-              {user?.roleLabel ?? siteConfig.tagline}
+              {subtitle ?? siteConfig.tagline}
             </span>
           </span>
         </Link>
@@ -123,10 +126,11 @@ function ActiveNavSections(props: Omit<ItemProps, "pathname">) {
 }
 
 function NavSections(props: ItemProps) {
-  const role = useCurrentUser()?.role ?? "admin";
+  const ability = useAbility();
+  const role = useCurrentUser()?.role ?? "patient";
   return (
     <div className="flex flex-col gap-5">
-      {navigationFor(role).map((section) => (
+      {navigationFor(ability, role).map((section) => (
         <NavSectionBlock key={section.label} section={section} {...props} />
       ))}
     </div>
@@ -361,7 +365,7 @@ function SidebarFooter({ iconOnly }: { iconOnly: boolean }) {
   return (
     <div className="shrink-0">
       <p className="px-6 pb-2 font-mono text-[11px] text-muted-foreground sidebar-collapsed:hidden">
-        {siteConfig.version}
+        {siteConfig.version} · datos ficticios
       </p>
       <div className="border-t border-border p-3">
         <RailTooltip label="Cerrar sesión" enabled={iconOnly}>
