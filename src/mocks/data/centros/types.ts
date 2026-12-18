@@ -1,3 +1,4 @@
+import type { TipografiaId } from "@/lib/tipografias";
 /**
  * Datos semilla de los centros (tenants) de Nodo Salud.
  *
@@ -40,6 +41,10 @@ export type MarcaCentro = {
   colorOscuro?: string;
   /** Foto de portada del portal. */
   portada: { src: string; alt: string };
+  /** Pie del portal. Sin cargar: el carbón de Nodo Salud. */
+  pie?: { fondo: string; linea: string; texto: string; suave: string };
+  /** Par de tipografías de su marca. Sin cargar: las de Nodo Salud. */
+  tipografia?: TipografiaId;
 };
 
 export type AreaIcono =

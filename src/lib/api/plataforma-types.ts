@@ -3,6 +3,8 @@
    Se reexporta desde types.ts.
    ========================================================================== */
 
+import type { TipografiaId } from "@/lib/tipografias";
+
 /** Rol de quien usa el panel. `admin` es la secretaría general del centro. */
 export type Role = "superadmin" | "admin" | "professional" | "patient";
 
@@ -26,6 +28,8 @@ export type Apariencia = {
   /** Ícono cuadrado del centro: menú del panel y avatar. */
   isotipo?: string;
   favicon?: string;
+  /** Par de tipografías del centro (src/config/fonts.ts). Sin cargar: las de Nodo Salud. */
+  tipografia?: TipografiaId;
 };
 
 export type EstadoCentro = "activo" | "suspendido";

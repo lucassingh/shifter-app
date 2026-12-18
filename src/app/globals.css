@@ -260,3 +260,52 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
     transform: translateX(100%);
   }
 }
+
+/*
+ * Portal de un centro con Fraunces (manual de La Recta): los títulos van en
+ * SemiBold con la opción suave y con menos interletrado que Manrope, que es
+ * para lo que están afinadas las clases del portal. Fuera de capas, le gana a
+ * las utilidades de peso y de tracking.
+ */
+[data-tipografia="fraunces-figtree"] .font-display {
+  font-variation-settings: "SOFT" 100;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+[data-tipografia="fraunces-figtree"] .font-display:is([class*="leading-[0.8"], [class*="leading-[0.9"]) {
+  line-height: 1.02;
+}
+/* Botones, links de acción y campos: Figtree, como pide el manual de La Recta. */
+[data-tipografia="fraunces-figtree"] :is(a, button, input, select, textarea).font-display {
+  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+/* Landing de Nodo Salud: el nodo late (punto del titular) y baja (indicador de scroll). */
+@keyframes nodo-late {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes nodo-baja {
+  0% {
+    transform: translate(-50%, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 29px);
+    opacity: 0;
+  }
+}

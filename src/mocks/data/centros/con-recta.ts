@@ -2,7 +2,7 @@ import { agendaRecta } from "./recta-agenda";
 import type { Cobertura, CoberturaTipo, Consultorio, CentroSeed, ProfesionalCentro, ServicioCentro } from "./types";
 
 /**
- * Consultorios de la Recta (Córdoba), primer centro de Nodo Salud.
+ * Consultorios Médicos La Recta (Córdoba), primer centro de Nodo Salud.
  *
  * Fuente de la cartilla: la lista que pasó el equipo del centro el 17/12/2026
  * (docs/comercial/nueva-propuesta-final, "Flujo del paciente"): 43 profesionales
@@ -217,7 +217,7 @@ const servicios: ServicioCentro[] = [
 export const conRecta: CentroSeed = {
   id: "recta",
   slug: "nodo-recta",
-  nombre: "Consultorios de la Recta",
+  nombre: "Consultorios Médicos La Recta",
   ciudad: "Córdoba",
   direccion: "Av. Recta Martinoli, Córdoba",
   whatsapp: "+54 9 3516 20-7090",
@@ -237,6 +237,10 @@ export const conRecta: CentroSeed = {
     isotipo: "/centros/recta/isotipo.svg",
     favicon: "/centros/recta/favicon.svg",
     colorOscuro: "#5DDBB9",
+    // Manual de marca de La Recta: Fraunces para títulos, Figtree para el resto.
+    tipografia: "fraunces-figtree",
+    // El pie va en verde noche (manual, 06 · Color).
+    pie: { fondo: "#0A2A22", linea: "#1A4337", texto: "#E6F3EE", suave: "#A7C5BB" },
     portada: {
       src: "/centros/recta/fotos/pasillo-clinica.jpg",
       alt: "Sala de espera luminosa, con plantas y sillones verdes (foto ilustrativa)",

@@ -4,11 +4,12 @@ import { CalendarDays, CalendarPlus, House, Image as ImageIcon, ImageUp, Stethos
 import { useId, useRef, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { FieldHint } from "@/components/ui/field";
+import { FieldHint, Select } from "@/components/ui/field";
 import { Input, Label } from "@/components/ui/input";
 import type { Apariencia } from "@/lib/api/types";
 import { brandStyle, initialsOf, NODO_SALUD } from "@/lib/brand";
 import { contrast, isHex, MIN_CONTRAST, primaryProblem } from "@/lib/color";
+import { esTipografia, TIPOGRAFIAS } from "@/lib/tipografias";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,6 +38,10 @@ export function AparienciaEditor({
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <div className="space-y-6">
         <ColorField value={value.color ?? ""} onChange={(color) => onChange({ ...value, ...DERIVADOS, color })} />
+        <TipografiaField
+          value={value.tipografia ?? "nodo"}
+          onChange={(tipografia) => onChange({ ...value, tipografia: tipografia === "nodo" ? undefined : tipografia })}
+        />
         <ImageField
           label="Logo"
           hint="Horizontal, para el ingreso y el portal. SVG o PNG con fondo transparente."
@@ -62,6 +67,34 @@ export function AparienciaEditor({
         </div>
       </div>
       <AparienciaPreview nombre={nombre} apariencia={value} />
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- Tipografía */
+
+function TipografiaField({ value, onChange }: { value: string; onChange: (id: keyof typeof TIPOGRAFIAS) => void }) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>Tipografía</Label>
+      <div className="max-w-sm">
+        <Select
+          id={id}
+          value={value}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => {
+            if (esTipografia(event.target.value)) onChange(event.target.value);
+          }}
+        >
+          {Object.entries(TIPOGRAFIAS).map(([key, item]) => (
+            <option key={key} value={key}>
+              {item.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <FieldHint id={`${id}-hint`}>Títulos y textos del portal, el ingreso y el panel del centro.</FieldHint>
     </div>
   );
 }
@@ -228,7 +261,7 @@ export function AparienciaPreview({ nombre, apariencia }: { nombre: string; apar
         data-theme="light"
         style={brandStyle(apariencia)}
         aria-hidden
-        className="overflow-hidden rounded-xl border border-border bg-canvas text-foreground shadow-card"
+        className="overflow-hidden rounded-xl border border-border bg-canvas font-sans text-foreground shadow-card"
       >
         {/* Pestaña del navegador */}
         <div className="flex items-end gap-2 border-b border-border bg-muted px-3 pt-2">

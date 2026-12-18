@@ -118,7 +118,7 @@ export function PortalIntro({
               className="absolute left-6 top-6 sm:left-10 sm:top-9"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo} alt="" width={258} height={64} className="h-11 w-auto" />
+              <img src={logo} alt="" width={258} height={64} className="h-14 w-auto" />
             </motion.div>
 
             <p className="absolute right-6 top-8 hidden text-[14px] text-white/60 sm:right-10 sm:top-11 sm:block">

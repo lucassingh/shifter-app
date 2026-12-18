@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { Apariencia } from "@/lib/api/types";
 import { isHex, mix } from "@/lib/color";
+import { variablesDeTipografia } from "@/lib/tipografias";
 import type { SessionCentro } from "@/lib/session/current";
 
 /**
@@ -61,6 +62,25 @@ export function brandFor(centro: SessionCentro | null): BrandInfo {
  * null: el centro no cargó colores y queda el azul de Nodo Salud.
  */
 export function brandCss(apariencia: Apariencia | undefined): string | null {
+  const reglas = [colorCss(apariencia), tipografiaCss(apariencia)].filter(Boolean);
+  return reglas.length ? reglas.join("") : null;
+}
+
+/**
+ * Tipografía del centro en el panel y su ingreso. `html:root` le gana a la
+ * clase de next/font que define las variables en <html>.
+ */
+function tipografiaCss(apariencia: Apariencia | undefined) {
+  const variables = variablesDeTipografia(apariencia?.tipografia);
+  if (!variables) return null;
+  const props = Object.entries(variables).map(([key, value]) => `${key}:${value}`).join(";");
+  return `html:root{${props}}${TITULOS_SERIF}`;
+}
+
+/** Fraunces se usa con su versión suave (manual de La Recta). */
+const TITULOS_SERIF = `.font-display{font-variation-settings:"SOFT" 100}`;
+
+function colorCss(apariencia: Apariencia | undefined) {
   const color = apariencia?.color;
   if (!isHex(color)) return null;
   const ink = isHex(apariencia?.ink) ? apariencia.ink : mix(color, 0.55, "#000000");
@@ -80,7 +100,8 @@ export function brandMetadata(centro: SessionCentro | null): Metadata {
   const favicon = (own && centro?.apariencia.favicon) || NODO_SALUD.favicon;
   return {
     title: { template: `%s · ${name}`, default: name },
-    icons: { icon: favicon, apple: (own && centro?.apariencia.isotipo) || NODO_SALUD.appIcon },
+    // El favicon del centro es su ícono cuadrado con fondo: sirve también de ícono de app.
+    icons: { icon: favicon, apple: (own && (centro?.apariencia.favicon ?? centro?.apariencia.isotipo)) || NODO_SALUD.appIcon },
   };
 }
 
@@ -90,7 +111,8 @@ export function brandMetadata(centro: SessionCentro | null): Metadata {
  */
 export function brandStyle(apariencia: Apariencia | undefined): React.CSSProperties | undefined {
   const color = apariencia?.color;
-  if (!isHex(color)) return undefined;
+  const fuentes = variablesDeTipografia(apariencia?.tipografia) ?? {};
+  if (!isHex(color)) return Object.keys(fuentes).length ? (fuentes as React.CSSProperties) : undefined;
   const ink = isHex(apariencia?.ink) ? apariencia.ink : mix(color, 0.55, "#000000");
   return {
     "--primary": color,
@@ -99,5 +121,6 @@ export function brandStyle(apariencia: Apariencia | undefined): React.CSSPropert
     "--secondary-foreground": "#ffffff",
     "--accent": isHex(apariencia?.accent) ? apariencia.accent : mix(color, 0.3),
     "--accent-foreground": ink,
+    ...fuentes,
   } as React.CSSProperties;
 }

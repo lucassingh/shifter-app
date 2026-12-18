@@ -14,7 +14,7 @@ import { SESSION_COOKIE } from "@/lib/session/token";
 
 /**
  * Título y favicon de la pestaña según el centro de la sesión: el panel de la
- * Recta se llama "… · Consultorios de la Recta" y lleva su favicon; el de un
+ * Recta se llama "… · Consultorios Médicos La Recta" y lleva su favicon; el de un
  * centro sin apariencia propia, y el del superadmin, los de Nodo Salud.
  */
 export async function generateMetadata(): Promise<Metadata> {

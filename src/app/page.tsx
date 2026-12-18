@@ -1,32 +1,58 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { NodoCierre, NodoFooter } from "@/components/nodo/cierre";
+import { NodoHero } from "@/components/nodo/hero";
+import { NodoImplementacion } from "@/components/nodo/implementacion";
+import { NodoIntro } from "@/components/nodo/intro";
+import { NodoNav } from "@/components/nodo/nav";
+import { NodoPrecios } from "@/components/nodo/precios";
+import { NodoProblema } from "@/components/nodo/problema";
+import { NodoProducto } from "@/components/nodo/producto";
+import { NodoSolucion } from "@/components/nodo/solucion";
+import { PortalMotion } from "@/components/portal/motion";
+
+const DESCRIPCION =
+  "El sistema que ordena la agenda de todo el centro: el paciente saca su turno solo, desde el celular, y la secretaría deja de responder WhatsApp de a uno.";
 
 export const metadata: Metadata = {
-  title: { absolute: "Nodo Salud" },
-  description: "Turnos y gestión para centros de salud.",
+  title: { absolute: "Nodo Salud · Turnos y gestión para centros de salud" },
+  description: DESCRIPCION,
+  openGraph: {
+    title: "Nodo Salud · Cada turno, en su lugar.",
+    description: DESCRIPCION,
+    images: [{ url: "/producto/panel-inicio.webp", alt: "Panel de Nodo Salud con los indicadores de un centro" }],
+    locale: "es_AR",
+    type: "website",
+  },
 };
 
-/**
- * Lugar reservado para la landing del producto (Nodo Salud), que se arma en la
- * etapa 4 del plan (docs/plan-de-trabajo.md). La landing anterior del turnero
- * se movió a su propio proyecto: turnero-workspace/landing-b-b.
- */
+/** Landing del producto: qué es Nodo Salud, para qué centros y cómo trabajamos. */
 export default function HomePage() {
   return (
-    <main className="grid min-h-dvh place-items-center bg-canvas px-6">
-      <div className="max-w-md space-y-4 text-center">
-        <p className="text-[13px] font-medium uppercase tracking-[0.2em] text-muted-foreground">En construcción</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Nodo Salud</h1>
-        <p className="text-muted-foreground">
-          Turnos y gestión para centros de salud. La landing del producto está en camino.
-        </p>
-        <Link
-          href="/login"
-          className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-transform active:scale-[0.97]"
-        >
-          Ingresar al panel
-        </Link>
-      </div>
-    </main>
+    <div className="min-h-dvh bg-white font-sans text-ns-ink scheme-light">
+      <a
+        href="#contenido"
+        className="sr-only z-50 rounded-full bg-ns-ink px-5 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Saltar al contenido
+      </a>
+      <noscript>
+        <style>{".portal-intro{display:none}"}</style>
+      </noscript>
+      <PortalMotion>
+        <NodoIntro>
+          <NodoNav />
+          <main id="contenido" tabIndex={-1} className="outline-none">
+            <NodoHero />
+            <NodoProblema />
+            <NodoSolucion />
+            <NodoProducto />
+            <NodoImplementacion />
+            <NodoPrecios />
+            <NodoCierre />
+          </main>
+          <NodoFooter />
+        </NodoIntro>
+      </PortalMotion>
+    </div>
   );
 }

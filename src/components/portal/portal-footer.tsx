@@ -48,7 +48,7 @@ export function PortalFooter({
       <div className="mx-auto grid max-w-[1240px] gap-12 px-5 pb-10 pt-16 sm:px-8 md:grid-cols-[1.2fr_1fr_1fr_1.2fr]">
         <div className="space-y-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo} alt={nombre} width={258} height={64} className="h-10 w-auto" />
+          <img src={logo} alt={nombre} width={258} height={64} className="h-12 w-auto" />
           <p className="max-w-[30ch] text-[15px] leading-relaxed text-carbon-muted">{presentacion}</p>
         </div>
         {columnas.map((columna) => (

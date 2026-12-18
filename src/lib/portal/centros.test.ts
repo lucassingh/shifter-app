@@ -8,10 +8,10 @@ afterEach(() => {
 });
 
 describe("portal de un centro", () => {
-  it("publica el portal de Consultorios de la Recta en /nodo-recta", () => {
+  it("publica el portal de Consultorios Médicos La Recta en /nodo-recta", () => {
     expect(slugsPublicados()).toContain("nodo-recta");
     const centro = getPortalCentro("nodo-recta");
-    expect(centro?.nombre).toBe("Consultorios de la Recta");
+    expect(centro?.nombre).toBe("Consultorios Médicos La Recta");
   });
 
   it("respeta la cartilla que pasó el centro: 43 profesionales en 16 especialidades", () => {
@@ -55,7 +55,7 @@ describe("portal de un centro", () => {
     const recta = getCentro("recta")!;
     recta.slug = "la-recta";
     expect(getPortalCentro("nodo-recta")).toBeNull();
-    expect(getPortalCentro("la-recta")?.nombre).toBe("Consultorios de la Recta");
+    expect(getPortalCentro("la-recta")?.nombre).toBe("Consultorios Médicos La Recta");
 
     recta.estado = "suspendido";
     expect(getPortalCentro("la-recta")?.suspendido).toBe(true);

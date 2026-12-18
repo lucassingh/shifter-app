@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { PreferencesSync } from "@/components/layout/preferences-sync";
 import { Toaster } from "@/components/ui/toaster";
-import { fontDisplay, fontMono, fontSans } from "@/config/fonts";
+import { fontDisplay, fontFigtree, fontFraunces, fontMono, fontSans } from "@/config/fonts";
 import { siteConfig } from "@/config/site";
 import { getPreferencesScript } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={siteConfig.lang}
-      className={cn(fontSans.variable, fontMono.variable, fontDisplay.variable)}
+      className={cn(fontSans.variable, fontMono.variable, fontDisplay.variable, fontFraunces.variable, fontFigtree.variable)}
       suppressHydrationWarning
     >
       <head>

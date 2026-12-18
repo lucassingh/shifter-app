@@ -58,7 +58,7 @@ export function PortalNav({
       <div className="mx-auto flex h-[72px] max-w-[1240px] items-center gap-4 px-5 sm:px-8">
         <Link href="#inicio" className="flex shrink-0 items-center rounded-md" aria-label={`${nombre}, ir al inicio`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo} alt="" width={163} height={29} className="h-[29px] w-auto sm:h-8" />
+          <img src={logo} alt="" width={163} height={52} className="h-10 w-auto sm:h-12" />
         </Link>
 
         <nav aria-label="Secciones" className="ml-auto hidden lg:block">

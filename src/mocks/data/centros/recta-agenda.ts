@@ -2,7 +2,7 @@ import type { ScheduleBlock, Weekday } from "@/lib/api/types";
 import type { AgendaCentro } from "./types";
 
 /**
- * Cómo atiende cada profesional de Consultorios de la Recta en el turnero.
+ * Cómo atiende cada profesional de Consultorios Médicos La Recta en el turnero.
  *
  * Fuente: el relevamiento del turnero anterior (LandaMed) del 25/11/2026, que
  * estaba en el primer commit de shifter-app. Las especialidades, las reglas y

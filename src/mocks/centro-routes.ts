@@ -1,3 +1,4 @@
+import { esTipografia } from "@/lib/tipografias";
 import type {
   Apariencia,
   CentroPropio,
@@ -59,6 +60,10 @@ export function checkApariencia(input: Apariencia, centroId: string): { error: s
     const problem = imageProblem(input[key], centroId);
     if (problem) return { error: problem };
     if (input[key]) apariencia[key] = input[key];
+  }
+  if (input.tipografia && input.tipografia !== "nodo") {
+    if (!esTipografia(input.tipografia)) return { error: "Elegí una tipografía de la lista." };
+    apariencia.tipografia = input.tipografia;
   }
   return { apariencia };
 }

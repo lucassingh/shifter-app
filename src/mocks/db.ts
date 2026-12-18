@@ -87,6 +87,7 @@ function aparienciaDe(marca: MarcaCentro | null): Apariencia {
     logoReverso: marca.logoReverso,
     isotipo: marca.isotipo,
     favicon: marca.favicon,
+    tipografia: marca.tipografia,
   };
 }
 

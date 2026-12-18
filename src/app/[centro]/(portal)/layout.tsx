@@ -49,7 +49,12 @@ export default async function PortalLayout({ children, params }: LayoutProps<"/[
     const sacarTurno = sacarTurnoHref(centro.slug);
 
     return (
-        <div data-centro={centro.id} style={estiloCentro(centro.marca)} className="min-h-dvh bg-white text-ns-ink scheme-light">
+        <div
+            data-centro={centro.id}
+            data-tipografia={centro.marca.tipografia ?? "nodo"}
+            style={estiloCentro(centro.marca)}
+            className="min-h-dvh bg-white font-sans text-ns-ink scheme-light"
+        >
             <a
                 href="#contenido"
                 className="sr-only z-50 rounded-xl bg-centro px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
