@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { EASE, Titular, useMovimientoReducido } from "@/components/portal/motion";
 import Magnet from "@/components/portal/react-bits/Magnet";
-import { DEMO_CENTRO, kickoffHref } from "./datos";
+import { DEMO_CENTRO, EXTERNO, kickoffHref } from "./datos";
 import { useNodoLista } from "./intro";
 
 /** El punto final del titular es el nodo de la marca, que late. */
@@ -32,9 +32,10 @@ export function NodoHero() {
   const reduce = useMovimientoReducido();
   const ventana = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ventana, offset: ["start end", "start 0.14"] });
-  const curva = useTransform(scrollYProgress, [0, 1], [50, 1.3]);
-  const alto = useTransform(scrollYProgress, [0, 1], [76, 2]);
-  const radio = useMotionTemplate`${curva}% ${curva}% 14px 14px / ${alto}% ${alto}% 14px 14px`;
+  // De arco a ventana: el radio de arriba baja del 50 % a los mismos 14 px de las esquinas de abajo.
+  const curva = useTransform(scrollYProgress, [0, 1], [50, 0]);
+  const alto = useTransform(scrollYProgress, [0, 1], [76, 0]);
+  const radio = useMotionTemplate`max(${curva}%, 14px) max(${curva}%, 14px) 14px 14px / max(${alto}%, 14px) max(${alto}%, 14px) 14px 14px`;
   const giro = useTransform(scrollYProgress, [0, 1], [26, 0]);
   const escala = useTransform(scrollYProgress, [0, 1], [0.74, 1]);
   const foto = useTransform(scrollYProgress, [0, 1], [1.16, 1]);
@@ -47,7 +48,7 @@ export function NodoHero() {
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(11_26_58/0.055)_1px,transparent_1px)] bg-[length:calc(100%/6)_100%] [mask-image:linear-gradient(180deg,transparent,black_18%,black_70%,transparent)] lg:bg-[length:calc(100%/12)_100%]"
       />
-      <div aria-hidden className="pointer-events-none absolute -right-[18vw] -top-[22vw] -z-10 size-[62vw] rounded-full bg-[radial-gradient(closest-side,rgb(34_179_230/0.16),transparent)]" />
+      <div aria-hidden className="pointer-events-none absolute -right-[55vw] -top-[45vw] -z-10 size-[130vw] rounded-full bg-[radial-gradient(closest-side,rgb(34_179_230/0.13),transparent)] blur-2xl sm:-right-[18vw] sm:-top-[22vw] sm:size-[62vw]" />
 
       <motion.div
         initial={false}
@@ -79,7 +80,7 @@ export function NodoHero() {
                 <PuntoNodo />
               </span>,
             ]}
-            className="font-display text-[clamp(3.3rem,11.4vw,11.75rem)] font-extrabold leading-[0.86] tracking-[-0.058em] text-ns-ink"
+            className="font-display text-[15vw] font-extrabold sm:text-[clamp(3.3rem,11.4vw,11.75rem)] leading-[0.86] tracking-[-0.058em] text-ns-ink"
           />
 
           <motion.div
@@ -96,9 +97,11 @@ export function NodoHero() {
               <Magnet padding={70} magnetStrength={3} maxOffset={12} disabled={reduce}>
                 <a
                   href={kickoffHref}
+                  {...EXTERNO}
                   className="group inline-flex h-[58px] items-center gap-3 rounded-full bg-ns-blue pl-7 pr-6 text-[16.5px] font-semibold text-white shadow-[0_22px_44px_-20px_rgb(31_79_214/0.75)] transition-[background-color,transform] duration-200 hover:bg-ns-blue-deep active:scale-[0.97]"
                 >
                   Coordinar un kickoff
+                  <span className="sr-only"> (por WhatsApp, se abre en otra pestaña)</span>
                   <ArrowUpRight aria-hidden className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </a>
               </Magnet>
@@ -115,7 +118,7 @@ export function NodoHero() {
             initial={false}
             animate={{ opacity: lista ? 1 : 0 }}
             transition={{ duration: 1, ease: EASE, delay: 0.7 }}
-            className="mt-12 flex items-center justify-between gap-6 border-t border-ns-ink/10 pt-5 text-[13.5px] text-ns-ink/62 sm:mt-16"
+            className="mt-12 flex items-center gap-6 border-t border-ns-ink/10 pt-5 text-[13.5px] text-ns-ink/62 sm:mt-16"
           >
             <div aria-hidden className="flex items-center gap-3">
               <span className="relative h-9 w-[7px]">
@@ -124,13 +127,6 @@ export function NodoHero() {
               </span>
               Bajá para ver el panel
             </div>
-            <p className="text-right">
-              Ya funciona en{" "}
-              <Link href={DEMO_CENTRO} className="font-medium text-ns-ink underline decoration-ns-ink/25 underline-offset-4 transition-colors hover:decoration-ns-blue">
-                Consultorios Médicos La Recta
-              </Link>
-              <span className="hidden sm:inline">, Córdoba</span>
-            </p>
           </motion.div>
         </div>
       </motion.div>

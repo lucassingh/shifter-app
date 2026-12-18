@@ -59,6 +59,37 @@ function Pantalla({ paso }: { paso: number }) {
   );
 }
 
+/** La puerta abierta (el hueco del arco), para las ondas del fondo. */
+const PUERTA = "M18.75 57V29a13.25 13.25 0 0 1 26.5 0V57";
+
+/**
+ * Fondo vivo de la escena: la forma de la puerta se repite hacia afuera como
+ * ondas, sobre un brillo que se mueve despacio. Es CSS puro; con "reducir
+ * movimiento" las animaciones terminan al instante y el fondo queda quieto.
+ */
+function Ondas() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute -inset-[45%] -z-10">
+      <div className="absolute inset-[22%] rounded-full bg-[radial-gradient(closest-side,rgb(127_166_255/0.28),rgb(111_208_245/0.12)_55%,transparent)] blur-2xl motion-safe:animate-[nodo-deriva_14s_ease-in-out_infinite_alternate]" />
+      <div className="absolute inset-0 bg-[radial-gradient(rgb(11_26_58/0.13)_1px,transparent_1.2px)] bg-[length:22px_22px] [mask-image:radial-gradient(closest-side,black_30%,transparent)]" />
+      <svg viewBox="-32 -32 128 128" className="absolute inset-0 size-full overflow-visible">
+        {[0, 1, 2, 3].map((index) => (
+          <path
+            key={index}
+            d={PUERTA}
+            fill="none"
+            stroke="#1F4FD6"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            className="opacity-0 motion-safe:animate-[nodo-onda_8s_cubic-bezier(0.23,1,0.32,1)_infinite]"
+            style={{ transformBox: "view-box", transformOrigin: "32px 43px", animationDelay: `${index * 2}s` }}
+          />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 /** Puntos del recorrido donde cae cada paso (en el largo del trazo, de 0 a 1). */
 const PARADAS = [0.17, 0.55];
 /** Largo del arco visible y del recorrido completo, en unidades de la grilla de 64. */
@@ -80,7 +111,8 @@ function Escena({ avance, paso }: { avance: number; paso: number }) {
   const enSuLugar = avance >= 0.995;
 
   return (
-    <div className="@container relative mx-auto aspect-square w-[min(100cqw,100cqh,620px)]">
+    <div className="@container relative isolate mx-auto aspect-square w-[min(100cqw,100cqh,800px)]">
+      <Ondas />
       <svg viewBox="0 0 64 64" aria-hidden className="absolute inset-0 size-full overflow-visible">
         <path ref={setCamino} d={RECORRIDO} fill="none" stroke="none" />
         <path d={ARCO} fill="none" stroke="rgb(11 26 58 / 0.07)" strokeWidth={TRAZO} strokeLinecap="round" />
@@ -115,7 +147,7 @@ function Escena({ avance, paso }: { avance: number; paso: number }) {
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
             transition={{ duration: 0.5, ease: EASE }}
-            style={{ fontSize: "clamp(8px, 2.25cqw, 13px)" }}
+            style={{ fontSize: "clamp(8.5px, 2.4cqw, 16px)" }}
             className="w-full rounded-[1.2em] border border-ns-ink/8 bg-[#f5f8fc] p-[1.1em] shadow-[0_24px_50px_-30px_rgb(11_26_58/0.5)]"
           >
             <Pantalla paso={paso} />
@@ -131,7 +163,7 @@ function PasoTexto({ paso, className }: { paso: number; className?: string }) {
   return (
     <div className={className}>
       <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-ns-blue">{dato.estado}</p>
-      <h3 className="mt-3 font-display text-[clamp(1.9rem,3.4vw,3.1rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-ns-ink">{dato.titulo}</h3>
+      <h3 className="mt-3 font-display text-[clamp(2rem,3.7vw,3.5rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-ns-ink">{dato.titulo}</h3>
       <p className="mt-4 max-w-[40ch] text-[16.5px] leading-relaxed text-ns-ink/70">{dato.texto}</p>
     </div>
   );
@@ -184,7 +216,7 @@ export function NodoSolucion() {
       ) : (
         <div ref={ref} className="relative h-[300vh]">
           <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
-            <div className="mx-auto grid h-full w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-6 px-5 py-[max(5.5rem,10vh)] sm:px-8 lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
+            <div className="mx-auto grid h-full w-full max-w-[1360px] grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-6 px-5 py-[max(4.5rem,7vh)] sm:px-8 lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
               <div className="order-2 lg:order-1 lg:col-span-5">
                 <div className="mb-8 flex items-center gap-3" aria-hidden>
                   {PASOS.map((_, index) => (

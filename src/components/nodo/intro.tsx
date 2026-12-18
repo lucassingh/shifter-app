@@ -75,10 +75,10 @@ export function NodoIntro({ children }: { children: React.ReactNode }) {
     };
   }, [omitir, progreso]);
 
-  // Con la puerta casi abierta, la cámara empieza a entrar (sin esperar a que la hoja termine de frenar).
+  // El nodo late y enseguida la cámara arranca. La puerta se abre ya en movimiento: nunca queda un hueco claro quieto.
   useEffect(() => {
     if (fase !== "abriendo") return;
-    const entrar = window.setTimeout(() => setFase("entrando"), 720);
+    const entrar = window.setTimeout(() => setFase("entrando"), 560);
     return () => window.clearTimeout(entrar);
   }, [fase]);
 
@@ -109,8 +109,8 @@ export function NodoIntro({ children }: { children: React.ReactNode }) {
               <motion.div
                 className="absolute inset-0 origin-top bg-ns-night"
                 initial={false}
-                animate={{ scaleY: abierta ? 0 : 1 }}
-                transition={{ duration: 0.6, ease: EASE, delay: 0.3 }}
+                animate={{ scaleY: entrando ? 0 : 1 }}
+                transition={{ duration: 0.42, ease: [0.55, 0, 0.45, 1], delay: 0.3 }}
               />
             </div>
             <motion.svg
@@ -118,7 +118,7 @@ export function NodoIntro({ children }: { children: React.ReactNode }) {
               className="absolute inset-0 size-full overflow-visible"
               initial={false}
               animate={{ opacity: entrando ? 0 : 1 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
+              transition={{ duration: 0.3, ease: "easeOut", delay: entrando ? 0.42 : 0 }}
             >
               <path d={ARCO} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth={TRAZO} strokeLinecap="round" />
               <motion.path d={ARCO} fill="none" stroke="#7FA6FF" strokeWidth={TRAZO} strokeLinecap="round" style={{ pathLength: trazo, opacity: asoma }} />
@@ -128,7 +128,7 @@ export function NodoIntro({ children }: { children: React.ReactNode }) {
                 cy={NODO.cy}
                 r={NODO.r}
                 fill="#22B3E6"
-                                initial={{ scale: 0 }}
+                initial={{ scale: 0 }}
                 animate={{ scale: abierta ? 1 : 0 }}
                 transition={{ type: "spring", duration: 0.5, bounce: 0.45 }}
               />
@@ -139,7 +139,7 @@ export function NodoIntro({ children }: { children: React.ReactNode }) {
                 fill="none"
                 stroke="#6FD0F5"
                 strokeWidth={1.4}
-                                initial={{ scale: 1, opacity: 0 }}
+                initial={{ scale: 1, opacity: 0 }}
                 animate={abierta ? { scale: 2.6, opacity: [0, 0.9, 0] } : { scale: 1, opacity: 0 }}
                 transition={{ duration: 0.9, ease: EASE, delay: 0.12 }}
               />

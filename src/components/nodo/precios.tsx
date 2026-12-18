@@ -4,10 +4,9 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { useRef } from "react";
 import { Reveal, Titular } from "@/components/portal/motion";
 import { cn } from "@/lib/utils";
-import { CONTACTO, KICKOFF_INCLUYE, MANTENIMIENTO_INCLUYE, MODULOS, kickoffHref } from "./datos";
+import { EXTERNO, KICKOFF_INCLUYE, MANTENIMIENTO_INCLUYE, MODULOS, kickoffHref, mantenimientoHref } from "./datos";
 import { Rotulo } from "./marca";
 
-const mantenimientoHref = `mailto:${CONTACTO.email}?subject=${encodeURIComponent("Consulta por el mantenimiento de Nodo Salud")}`;
 
 /** Card con una luz que sigue al puntero (solo con mouse; con teclado o táctil queda quieta). */
 function Card({ oscura, className, children }: { oscura?: boolean; className?: string; children: React.ReactNode }) {
@@ -99,9 +98,11 @@ export function NodoPrecios() {
               <div className="mt-auto pt-10">
                 <a
                   href={kickoffHref}
+                  {...EXTERNO}
                   className="group inline-flex h-[54px] items-center gap-3 rounded-full bg-white pl-7 pr-6 text-[16px] font-semibold text-ns-ink transition-[background-color,transform] duration-200 hover:bg-ns-ice active:scale-[0.97]"
                 >
                   Coordinar un kickoff
+                  <span className="sr-only"> (por WhatsApp, se abre en otra pestaña)</span>
                   <ArrowUpRight aria-hidden className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </a>
               </div>
@@ -118,9 +119,11 @@ export function NodoPrecios() {
               <div className="mt-auto pt-10">
                 <a
                   href={mantenimientoHref}
+                  {...EXTERNO}
                   className="group inline-flex h-[54px] items-center gap-3 rounded-full border border-ns-ink/15 pl-7 pr-6 text-[16px] font-semibold text-ns-ink transition-[border-color,background-color,transform] duration-200 hover:border-ns-ink/30 hover:bg-ns-ink/[0.03] active:scale-[0.97]"
                 >
                   Consultar
+                  <span className="sr-only"> el mantenimiento (por WhatsApp, se abre en otra pestaña)</span>
                   <ArrowUpRight aria-hidden className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </a>
               </div>

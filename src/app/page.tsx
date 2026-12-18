@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { NodoCierre, NodoFooter } from "@/components/nodo/cierre";
+import { NodoCierre } from "@/components/nodo/cierre";
+import { NodoFooter } from "@/components/nodo/footer";
 import { NodoHero } from "@/components/nodo/hero";
 import { NodoImplementacion } from "@/components/nodo/implementacion";
 import { NodoIntro } from "@/components/nodo/intro";

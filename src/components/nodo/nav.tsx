@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EASE } from "@/components/portal/motion";
 import { cn } from "@/lib/utils";
-import { SECCIONES, kickoffHref } from "./datos";
+import { EXTERNO, SECCIONES, kickoffHref } from "./datos";
 
 /**
  * Navbar de la landing: logo, secciones y las dos acciones (entrar al panel y
@@ -85,9 +85,11 @@ export function NodoNav() {
           </Link>
           <a
             href={kickoffHref}
+            {...EXTERNO}
             className="group hidden h-11 items-center gap-2 rounded-full bg-ns-ink pl-5 pr-4 text-[14.5px] font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-ns-blue active:scale-[0.97] sm:inline-flex"
           >
             Coordinar un kickoff
+            <span className="sr-only"> (por WhatsApp, se abre en otra pestaña)</span>
             <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
           <button
@@ -129,8 +131,9 @@ export function NodoNav() {
                 </li>
               ))}
               <li className="flex flex-wrap gap-3 pt-5">
-                <a href={kickoffHref} className="inline-flex h-12 items-center rounded-full bg-ns-ink px-6 font-semibold text-white">
+                <a href={kickoffHref} {...EXTERNO} className="inline-flex h-12 items-center rounded-full bg-ns-ink px-6 font-semibold text-white">
                   Coordinar un kickoff
+                  <span className="sr-only"> (por WhatsApp, se abre en otra pestaña)</span>
                 </a>
                 <Link href="/login" className="inline-flex h-12 items-center rounded-full border border-ns-ink/15 px-6 font-semibold text-ns-ink">
                   Ingresar

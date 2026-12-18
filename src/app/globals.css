@@ -309,3 +309,36 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
     opacity: 0;
   }
 }
+
+/* Landing de Nodo Salud: ondas con la forma de la puerta y el brillo que deriva (sección La solución). */
+@keyframes nodo-onda {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+@keyframes nodo-deriva {
+  0% {
+    transform: translate(-6%, -4%) scale(1);
+  }
+  100% {
+    transform: translate(7%, 5%) scale(1.12);
+  }
+}
+
+/* Footer de la landing: la luz que sigue al puntero sobre la marca gigante. */
+.nodo-marca-luz {
+  background-image:
+    radial-gradient(circle 0.95em at var(--gx, 50%) var(--gy, 140%), rgb(127 166 255 / 0.95), rgb(31 79 214 / 0.4) 48%, transparent 76%),
+    linear-gradient(180deg, #363b44 0%, #1f2227 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

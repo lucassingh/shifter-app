@@ -176,7 +176,7 @@ export function NodoProblema() {
       <div className="mx-auto max-w-[1360px] px-5 pb-[clamp(6rem,12vw,10rem)] sm:px-8">
         <Reveal>
           <p className="max-w-[34ch] font-display text-[clamp(1.6rem,2.8vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.035em]">
-            No es un mal día de la secretaría. Es cómo está armado el sistema.
+            Nadie hizo nada mal. El sistema no da para más.
           </p>
         </Reveal>
         <ul className="mt-14 grid gap-px overflow-hidden border-y border-white/12 bg-white/12 sm:grid-cols-2 lg:grid-cols-3">

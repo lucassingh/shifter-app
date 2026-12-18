@@ -3,13 +3,21 @@
  * revisarlos de un vistazo sin entrar al markup.
  */
 
-/** Contacto comercial. Pendiente de confirmar con Lucas y Francisco: mientras tanto, un mail de ejemplo. */
+/** Contacto comercial (Francisco). El kickoff se coordina por WhatsApp. */
 export const CONTACTO = {
-  email: "hola@nodosalud.com.ar",
-  asunto: "Quiero sumar mi centro a Nodo Salud",
+  whatsapp: "5493517870338",
+  whatsappVisible: "+54 9 351 787-0338",
+  email: "franciscomendoza4599@gmail.com",
 };
 
-export const kickoffHref = `mailto:${CONTACTO.email}?subject=${encodeURIComponent(CONTACTO.asunto)}`;
+const whatsapp = (texto: string) => `https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(texto)}`;
+
+export const kickoffHref = whatsapp("Hola, quiero coordinar un kickoff para sumar mi centro a Nodo Salud.");
+export const mantenimientoHref = whatsapp("Hola, quiero consultar por el mantenimiento mensual de Nodo Salud.");
+export const emailHref = `mailto:${CONTACTO.email}?subject=${encodeURIComponent("Quiero sumar mi centro a Nodo Salud")}`;
+
+/** Los links a WhatsApp abren en otra pestaña. */
+export const EXTERNO = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** Portal de un centro real funcionando (marca blanca). */
 export const DEMO_CENTRO = "/nodo-recta";
@@ -219,7 +227,7 @@ export const ETAPAS = [
     nombre: "Salida",
     titulo: "Y nos quedamos.",
     texto: "Capacitamos a la secretaría y a los profesionales, convivimos dos semanas con el sistema anterior y desde ahí corre el mantenimiento mensual.",
-    entregas: ["Capacitación", "Dos semanas de convivencia", "Soporte"],
+    entregas: ["Capacitación", "Dos semanas de convivencia", "Soporte continuo"],
   },
 ];
 
