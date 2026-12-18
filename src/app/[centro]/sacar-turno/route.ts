@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { defineAbilityFor } from "@/lib/permisos";
 import { resolveSession } from "@/lib/session/resolve";
 import { SESSION_COOKIE } from "@/lib/session/token";
 import { getCentroBySlug } from "@/mocks/db";
@@ -24,7 +25,8 @@ export function GET(request: NextRequest, { params }: { params: Promise<{ centro
     const next = `/dashboard/nuevo-turno${destino.size ? `?${destino}` : ""}`;
 
     const session = resolveSession(request.cookies.get(SESSION_COOKIE)?.value);
-    if (session?.user.role === "patient" && session.user.centroId === centro.id) {
+    // Ya adentro de este centro y con permiso para sacar turno (paciente): directo al turnero.
+    if (session?.user.centroId === centro.id && defineAbilityFor(session.user).can("create", "Appointment")) {
       return NextResponse.redirect(new URL(next, request.url));
     }
 

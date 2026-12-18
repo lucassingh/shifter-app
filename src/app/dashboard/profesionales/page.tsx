@@ -10,7 +10,7 @@ import { api } from "@/lib/api/server";
 import type { ProfessionalSummary } from "@/lib/api/types";
 import { formatRelativeDay } from "@/lib/dates";
 import { getRouteMetadata } from "@/lib/navigation";
-import { getCurrentUser } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/profesionales");
 
@@ -19,12 +19,13 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
   const q = typeof params.q === "string" ? params.q : undefined;
   const specialtyId = typeof params.especialidad === "string" ? params.especialidad : undefined;
 
-  const [user, professionals, specialties] = await Promise.all([
-    getCurrentUser(),
+  const { user, ability } = await requireAbility("list", "Professional");
+  const [professionals, specialties] = await Promise.all([
     api.professionals.list({ q, specialtyId }),
     api.specialties.list(),
   ]);
-  const isPatient = user.role === "patient";
+  const isPatient = Boolean(user.patientId);
+  const puedeSacarTurno = ability.can("create", "Appointment");
 
   return (
     <>
@@ -38,7 +39,7 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
         }
         actions={
           <>
-            {user.role === "admin" && (
+            {ability.can("create", "Professional") && (
               <Button variant="outline" asChild>
                 <Link href="/dashboard/profesionales/nuevo">
                   <UserPlus />
@@ -46,12 +47,14 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
                 </Link>
               </Button>
             )}
-            <Button asChild>
-              <Link href="/dashboard/nuevo-turno">
-                <CalendarPlus />
-                {isPatient ? "Sacar turno" : "Dar un turno"}
-              </Link>
-            </Button>
+            {puedeSacarTurno && (
+              <Button asChild>
+                <Link href="/dashboard/nuevo-turno">
+                  <CalendarPlus />
+                  Sacar turno
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -81,7 +84,7 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {professionals.map((professional) => (
               <li key={professional.id}>
-                <ProfessionalCard professional={professional} showStats={!isPatient} />
+                <ProfessionalCard professional={professional} showStats={ability.can("list", "Patient")} />
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
-import type { ApiErrorBody, Role } from "@/lib/api/types";
+import type { ApiErrorBody } from "@/lib/api/types";
+import type { Accion, AppAbility, Sujeto } from "@/lib/permisos";
 import type { SessionUser } from "@/lib/session/users";
 import type { CentroRegistro, MockDb } from "./db";
 
@@ -10,6 +11,8 @@ export type BaseContext = {
   request: Request;
   /** Quién pide: sale de la cookie de sesión, nunca de parámetros. */
   actor: SessionUser;
+  /** Lo que puede hacer quien pide (src/lib/permisos). */
+  ability: AppAbility;
 };
 
 /** Contexto de una ruta de un centro: la base es la del centro de la sesión, y solo esa. */
@@ -17,21 +20,28 @@ export type CentroContext = BaseContext & { db: MockDb; centro: CentroRegistro }
 
 type Handler<C> = (context: C) => Response | Promise<Response>;
 
+/**
+ * Permiso que pide la ruta para entrar. Es obligatorio: no hay rutas abiertas.
+ * Cuando el permiso depende del registro ("sus turnos"), el handler lo vuelve
+ * a mirar con el registro en la mano.
+ */
+type Permiso = [Accion, Sujeto];
+
 export type Route =
   | {
       method: string;
       pattern: RegExp;
-      /** Datos de un centro. El superadmin no entra (no ve pacientes). */
+      /** Datos de un centro: solo la gente de ese centro. */
       scope: "centro";
-      /** Roles del centro que pueden usarla. Sin definir: todos los del centro. */
-      roles?: Role[];
+      permiso: Permiso;
       handler: Handler<CentroContext>;
     }
   | {
       method: string;
       pattern: RegExp;
-      /** Administración de la plataforma: solo superadmin. */
+      /** Administración de la plataforma. */
       scope: "plataforma";
+      permiso: Permiso;
       handler: Handler<BaseContext>;
     };
 

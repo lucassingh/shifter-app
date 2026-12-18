@@ -68,16 +68,15 @@ describe("aislamiento entre centros", () => {
   });
 
   it("no se puede reservar con un profesional de otro centro", async () => {
-    const { status } = await postAs(COMO.demoSecretaria, "/appointments", {
+    const { status } = await postAs(COMO.camila, "/appointments", {
       professionalId: "bilbao",
       date: getDb("demo").today,
       time: "10:00",
       insuranceId: "particular",
-      channel: "reception",
-      patientId: getDb("demo").patients[0].id,
+      channel: "web",
     });
-    expect(status).toBeGreaterThanOrEqual(400);
-    expect(getDb("recta").appointments.some((item) => item.patientId === getDb("demo").patients[0].id)).toBe(false);
+    expect(status).toBe(404);
+    expect(getDb("recta").appointments.some((item) => item.patientId === "p-camila")).toBe(false);
   });
 
   it("un centro suspendido no entra", async () => {
@@ -109,6 +108,55 @@ describe("roles dentro de un centro", () => {
     expect((await callAs(COMO.bilbao, "/reports?days=30")).status).toBe(403);
     expect((await postAs(COMO.bilbao, "/centro/apariencia", { color: "#123456" }, "PATCH")).status).toBe(403);
     expect((await callAs(COMO.rectaSecretaria, "/reports?days=30")).status).toBe(200);
+  });
+
+  it("el profesional no llega a la ficha de un paciente que no atiende", async () => {
+    const db = getDb("recta");
+    const suyos = new Set(db.appointments.filter((item) => item.professionalId === "bilbao").map((item) => item.patientId));
+    const ajeno = db.patients.find((item) => !suyos.has(item.id))!;
+    expect((await callAs(COMO.bilbao, `/patients/${ajeno.id}`)).status).toBe(404);
+    expect((await callAs(COMO.rectaSecretaria, `/patients/${ajeno.id}`)).status).toBe(200);
+  });
+});
+
+describe("acciones sobre un turno, según quién las pide", () => {
+  /** Un turno de hoy con Bilbao, en el estado pedido, de un paciente que no es Francisco (salvo que se pida). */
+  function turnoDeHoy(status: AppointmentView["status"], patientId?: string) {
+    const db = getDb("recta");
+    const base = db.appointments.find((row) => row.professionalId === "bilbao")!;
+    const otro = db.patients.find((row) => row.id !== "p-francisco")!;
+    const item = { ...base, id: `t-test-${db.appointments.length}`, date: db.today, status, calledAt: undefined, patientId: patientId ?? otro.id };
+    db.appointments.push(item);
+    return item;
+  }
+
+  it("la secretaría marca la llegada, pero no atiende ni hace pasar", async () => {
+    const item = turnoDeHoy("confirmed");
+    expect((await postAs(COMO.rectaSecretaria, `/appointments/${item.id}`, { status: "checked-in" }, "PATCH")).status).toBe(200);
+    expect((await postAs(COMO.rectaSecretaria, `/appointments/${item.id}`, { call: true }, "PATCH")).status).toBe(403);
+    expect((await postAs(COMO.rectaSecretaria, `/appointments/${item.id}`, { status: "completed" }, "PATCH")).status).toBe(403);
+  });
+
+  it("el profesional hace pasar y atiende sus turnos, pero no los cancela ni marca llegadas", async () => {
+    const item = turnoDeHoy("confirmed");
+    expect((await postAs(COMO.bilbao, `/appointments/${item.id}`, { status: "checked-in" }, "PATCH")).status).toBe(403);
+    expect((await postAs(COMO.bilbao, `/appointments/${item.id}`, { status: "cancelled" }, "PATCH")).status).toBe(403);
+    item.status = "checked-in";
+    expect((await postAs(COMO.bilbao, `/appointments/${item.id}`, { call: true }, "PATCH")).status).toBe(200);
+    expect((await postAs(COMO.bilbao, `/appointments/${item.id}`, { status: "completed" }, "PATCH")).status).toBe(200);
+  });
+
+  it("una acción fuera de su momento se rechaza aunque haya permiso", async () => {
+    const item = turnoDeHoy("completed");
+    expect((await postAs(COMO.rectaSecretaria, `/appointments/${item.id}`, { status: "cancelled" }, "PATCH")).status).toBe(409);
+    expect((await postAs(COMO.rectaSecretaria, `/appointments/${item.id}`, { status: "pending" }, "PATCH")).status).toBe(422);
+  });
+
+  it("el paciente no marca su propia llegada ni la de otro", async () => {
+    const propio = turnoDeHoy("confirmed", "p-francisco");
+    expect((await postAs(COMO.francisco, `/appointments/${propio.id}`, { status: "checked-in" }, "PATCH")).status).toBe(403);
+    const ajeno = turnoDeHoy("confirmed");
+    expect((await postAs(COMO.francisco, `/appointments/${ajeno.id}`, { status: "cancelled" }, "PATCH")).status).toBe(404);
   });
 });
 

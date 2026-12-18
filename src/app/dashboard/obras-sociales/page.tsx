@@ -7,7 +7,7 @@ import { UrlSearch, UrlSelect } from "@/components/views/url-filters";
 import { api } from "@/lib/api/server";
 import type { InsuranceKind } from "@/lib/api/types";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/obras-sociales");
 
@@ -20,7 +20,7 @@ const KIND: Record<InsuranceKind, string> = {
 
 export default async function InsurancesPage({ searchParams }: PageProps<"/dashboard/obras-sociales">) {
   const params = await searchParams;
-  await requireRole(["admin"]);
+  await requireAbility("list", "Insurance");
   const q = typeof params.q === "string" ? params.q : undefined;
   const kind = typeof params.tipo === "string" ? (params.tipo as InsuranceKind) : undefined;
   const [all, filteredByQuery] = await Promise.all([api.insurances.list(), api.insurances.list(q)]);

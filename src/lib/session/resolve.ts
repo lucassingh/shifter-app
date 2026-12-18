@@ -19,7 +19,8 @@ export function resolveSession(token: string | undefined): ResolvedSession | nul
   const user = session.sub.startsWith("paciente:") ? patientUser(session.sub) : findStaffById(session.sub);
   if (!user) return null;
 
-  if (user.role !== "superadmin") {
+  // Quien pertenece a un centro pierde la sesión si el centro deja de estar activo.
+  if (user.centroId) {
     const centro = getCentro(user.centroId);
     if (!centro || centro.estado !== "activo") return null;
   }

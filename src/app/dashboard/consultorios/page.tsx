@@ -2,12 +2,12 @@ import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { ConsultoriosAdmin } from "@/components/plataforma/consultorios-admin";
 import { api } from "@/lib/api/server";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/consultorios");
 
 export default async function ConsultoriosPage() {
-  await requireRole(["admin"]);
+  await requireAbility("list", "Consultorio");
   const [centro, professionals] = await Promise.all([api.centro.get(), api.professionals.list()]);
   const enUso = Object.fromEntries(
     centro.consultorios.map((item) => [item.id, professionals.filter((pro) => pro.room === item.nombre).map((pro) => pro.displayName)]),

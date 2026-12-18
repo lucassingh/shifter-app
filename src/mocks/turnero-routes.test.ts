@@ -7,13 +7,13 @@ import type {
   CreateAppointmentResult,
   OverviewStats,
   Paginated,
-  PatientSummary,
   ProfessionalSummary,
   ReportData,
   RuleCheck,
 } from "@/lib/api/types";
 import { addDays } from "@/lib/dates";
 import { conRecta } from "@/mocks/data/centros/con-recta";
+import { patientSubject } from "@/lib/session/users";
 import { callAs, COMO, postAs } from "@/test/mock-api";
 import { getDb, resetDb } from "./db";
 
@@ -96,38 +96,26 @@ describe("reservas con reglas", () => {
     return { date: day.date, time: day.slots[0] };
   };
 
-  it("da de alta al paciente nuevo y reserva en el momento", async () => {
-    const slot = await firstFree("ayup");
-    const { status, body } = await post<CreateAppointmentResult>("/appointments", {
-      professionalId: "ayup",
-      ...slot,
-      insuranceId: "particular",
-      channel: "reception",
-      patient: {
-        dni: "38.555.111",
-        firstName: "Ana",
-        lastName: "Prueba",
-        birthDate: "1994-05-02",
-        sex: "F",
-        phone: "351 555-0000",
-        insuranceId: "particular",
-      },
-    });
+  it("la secretaría y el profesional no dan turnos: los reserva el paciente", async () => {
+    const slot = await firstFree("bilbao");
+    const [adulto] = getDb("recta").patients.filter((item) => item.age >= 18);
+    const input = { professionalId: "bilbao", ...slot, insuranceId: "particular", channel: "reception", patientId: adulto.id };
+    const antes = getDb("recta").appointments.length;
 
-    expect(status).toBe(201);
-    expect(body.patientCreated).toBe(true);
-    expect(body.appointment.patientName).toBe("Ana Prueba");
-    expect((await call<PatientSummary>("/patients/lookup?dni=38555111")).status).toBe(200);
+    expect((await post("/appointments", input)).status).toBe(403);
+    expect((await postAs(COMO.bilbao, "/appointments", input)).status).toBe(403);
+    expect((await post("/booking/check", { professionalId: "bilbao", date: slot.date, insuranceId: "particular" })).status).toBe(403);
+    expect(getDb("recta").appointments.length).toBe(antes);
   });
 
   it("bloquea al Dr. Bilbao para menores de 18", async () => {
     const slot = await firstFree("bilbao");
-    const { status, body } = await post<{ checks: RuleCheck[] }>("/appointments", {
+    const menor = getDb("recta").patients.find((item) => item.age < 18)!;
+    const { status, body } = await postAs<{ checks: RuleCheck[] }>(patientSubject("recta", menor.id), "/appointments", {
       professionalId: "bilbao",
       ...slot,
       insuranceId: "particular",
-      channel: "reception",
-      patient: { dni: "50111222", firstName: "Tomi", lastName: "Menor", birthDate: "2012-01-01", sex: "M", phone: "351 555-1111", insuranceId: "particular" },
+      channel: "web",
     });
 
     expect(status).toBe(422);
@@ -136,19 +124,18 @@ describe("reservas con reglas", () => {
 
   it("no deja reservar dos veces el mismo horario", async () => {
     const slot = await firstFree("mapeo-lunares");
-    const [first] = getDb("recta").patients.filter((item) => item.age >= 18);
-    const input = { professionalId: "mapeo-lunares", ...slot, insuranceId: "particular", channel: "reception", patientId: first.id };
+    const input = { professionalId: "mapeo-lunares", ...slot, insuranceId: "particular", channel: "web" };
 
-    expect((await post("/appointments", input)).status).toBe(201);
-    expect((await post("/appointments", input)).status).toBe(409);
+    expect((await postAs(COMO.francisco, "/appointments", input)).status).toBe(201);
+    expect((await postAs(COMO.francisco, "/appointments", input)).status).toBe(409);
   });
 
-  it("valida las reglas antes de reservar", async () => {
-    const { body } = await post<RuleCheck[]>("/booking/check", {
+  it("valida las reglas antes de reservar, con los datos del paciente que reserva", async () => {
+    const menor = getDb("recta").patients.find((item) => item.age < 18)!;
+    const { body } = await postAs<RuleCheck[]>(patientSubject("recta", menor.id), "/booking/check", {
       professionalId: "bilbao",
       date: addDays("2026-11-25", 1),
       insuranceId: "particular",
-      birthDate: "2012-01-01",
     });
     expect(body.some((check) => check.kind === "min-age" && check.severity === "block")).toBe(true);
   });

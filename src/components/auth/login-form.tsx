@@ -48,9 +48,9 @@ const isPersonal = (item: Acceso): item is Personal => item.tipo === "personal";
 const isPaciente = (item: Acceso): item is Paciente => item.tipo === "paciente";
 
 type Props = {
-  /** Accesos rápidos de la demo (pills). */
+  /** Accesos rápidos de la demo (pills). Con uno solo no hay pills: se precarga. */
   accesos: Acceso[];
-  /** Slug del centro de esta pantalla; vacío en /login (Nodo Salud). */
+  /** Slug del centro de esta pantalla; vacío en /login (Nodo Salud, sin pacientes). */
   centro?: string;
   /** Nombre que firma el mensaje de WhatsApp del código. */
   remitente: string;
@@ -71,10 +71,10 @@ export function LoginForm({ accesos, centro = "", remitente }: Props) {
 
   return (
     <div className="space-y-6">
-      {accesos.length > 0 && (
+      {accesos.length > 1 && (
         <fieldset className="space-y-2">
           <legend className="mb-2 text-[13px] font-medium">Entrar como</legend>
-          <div className={cn("grid gap-2", accesos.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
+          <div className={cn("grid gap-2", accesos.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
             {accesos.map((acceso) => {
               const Icon = ICON[acceso.rol];
               const active = selected === acceso.id;
@@ -120,6 +120,8 @@ export function LoginForm({ accesos, centro = "", remitente }: Props) {
         />
       )}
 
+      {/* Los pacientes entran solo por el ingreso de su centro. */}
+      {centro && (
       <p className="text-center text-[13px] text-muted-foreground">
         {mode === "personal" ? "¿Sos paciente? " : "¿Sos del equipo del centro? "}
         <button
@@ -133,6 +135,7 @@ export function LoginForm({ accesos, centro = "", remitente }: Props) {
           {mode === "personal" ? "Entrá con tu DNI" : "Entrá con tu email"}
         </button>
       </p>
+      )}
     </div>
   );
 }
@@ -212,7 +215,7 @@ function StaffForm({ email: initial, centro, next, onDone }: { email: string; ce
           </button>
         </div>
         <p id="password-hint" className="text-xs text-muted-foreground">
-          Demo: elegí un perfil arriba y se completa solo.
+          Demo: los datos de acceso ya vienen completos.
         </p>
       </div>
 

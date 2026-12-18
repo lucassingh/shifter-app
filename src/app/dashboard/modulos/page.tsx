@@ -1,12 +1,12 @@
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { ModulosList } from "@/components/plataforma/modulos-list";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/modulos");
 
 export default async function ModulosPage() {
-  await requireRole(["admin"]);
+  await requireAbility("list", "Modulo");
   return (
     <>
       <PageHeader

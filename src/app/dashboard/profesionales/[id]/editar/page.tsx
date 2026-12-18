@@ -3,13 +3,13 @@ import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { ProfesionalForm } from "@/components/plataforma/profesional-form";
 import { ApiError } from "@/lib/api/http";
 import { api } from "@/lib/api/server";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = { title: "Editar profesional" };
 
 export default async function EditarProfesionalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireRole(["admin"]);
+  await requireAbility("update", "Professional");
   const [professional, specialties, insurances, centro] = await Promise.all([
     api.professionals.get(id).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) notFound();

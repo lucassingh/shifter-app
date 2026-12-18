@@ -23,7 +23,7 @@ import { api } from "@/lib/api/server";
 import type { AppointmentView } from "@/lib/api/types";
 import { addDays, businessNowTime, capitalize, formatCompactCurrency, formatRelativeDay } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
-import type { Role, SessionUser } from "@/lib/session/users";
+import type { SessionUser } from "@/lib/session/users";
 import { DailyChannelsChart, Stat } from "./pieces";
 
 const points = (value: number) => `${value > 0 ? "+" : "−"}${Math.abs(Math.round(value * 1000) / 10).toLocaleString("es-AR")} pp`;
@@ -151,7 +151,7 @@ export async function AdminHome({ today }: { today: string }) {
         </div>
       </div>
 
-      <UpcomingList title="Próximos turnos de hoy" items={next} role="admin" today={today} emptyText="No quedan turnos por hoy." showProfessional />
+      <UpcomingList title="Próximos turnos de hoy" items={next} vista="equipo" today={today} emptyText="No quedan turnos por hoy." showProfessional />
     </>
   );
 }
@@ -179,7 +179,7 @@ export async function ProfessionalHome({ user, today }: { user: SessionUser; tod
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <UpcomingList title="Tu agenda de hoy" items={active} role="professional" today={today} emptyText="Hoy no tenés turnos." />
+          <UpcomingList title="Tu agenda de hoy" items={active} vista="equipo" today={today} emptyText="Hoy no tenés turnos." />
         </div>
         <Card className="space-y-4 p-5">
           <p className="font-semibold">Próximo turno libre</p>
@@ -191,9 +191,6 @@ export async function ProfessionalHome({ user, today }: { user: SessionUser; tod
           <div className="flex flex-col gap-2">
             <Button asChild>
               <Link href="/dashboard/agenda"><CalendarClock />Ver mi agenda</Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/dashboard/nuevo-turno"><CalendarPlus />Dar un sobreturno</Link>
             </Button>
           </div>
         </Card>
@@ -232,7 +229,7 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
               <p className="text-muted-foreground">{next.professionalName} · {next.specialtyName} · {next.insuranceName}</p>
               <AppointmentStatusBadge status={next.status} />
             </div>
-            <AppointmentSheet appointment={next} role="patient" today={today}>
+            <AppointmentSheet appointment={next} today={today}>
               <Button size="lg">{next.status === "pending" ? "Confirmar o cancelar" : "Ver detalle"}</Button>
             </AppointmentSheet>
           </div>
@@ -251,8 +248,8 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          {rest.length > 0 && <UpcomingList title="Otros turnos reservados" items={rest} role="patient" today={today} emptyText="" showProfessional />}
-          <UpcomingList title="Turnos anteriores" items={past.data} role="patient" today={today} emptyText="Todavía no tenés turnos anteriores." showProfessional />
+          {rest.length > 0 && <UpcomingList title="Otros turnos reservados" items={rest} vista="paciente" today={today} emptyText="" showProfessional />}
+          <UpcomingList title="Turnos anteriores" items={past.data} vista="paciente" today={today} emptyText="Todavía no tenés turnos anteriores." showProfessional />
         </div>
         <Card className="p-5">
           <p className="font-semibold">{seen.length ? "Mis profesionales" : "Para empezar"}</p>
@@ -292,14 +289,15 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
 function UpcomingList({
   title,
   items,
-  role,
+  vista,
   today,
   emptyText,
   showProfessional = false,
 }: {
   title: string;
   items: AppointmentView[];
-  role: Role;
+  /** El paciente ve con quién es su turno; el equipo, de quién es. */
+  vista: "paciente" | "equipo";
   today: string;
   emptyText: string;
   showProfessional?: boolean;
@@ -319,16 +317,16 @@ function UpcomingList({
           <ul className="divide-y divide-border">
             {items.map((item) => (
               <li key={item.id}>
-                <AppointmentSheet appointment={item} role={role} today={today}>
+                <AppointmentSheet appointment={item} today={today}>
                   <button type="button" className="flex w-full items-center gap-3 rounded-md py-2.5 text-left text-sm transition-colors hover:bg-muted/60">
                     <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
                       {item.date === today ? item.time : `${formatRelativeDay(item.date, today)} ${item.time}`}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{role === "patient" ? item.professionalName : item.patientName}</span>
+                      <span className="block truncate font-medium">{vista === "paciente" ? item.professionalName : item.patientName}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {showProfessional && role !== "patient" ? `${item.professionalName} · ` : ""}
-                        {role === "patient" ? item.specialtyName : item.insuranceName}
+                        {showProfessional && vista === "equipo" ? `${item.professionalName} · ` : ""}
+                        {vista === "paciente" ? item.specialtyName : item.insuranceName}
                       </span>
                     </span>
                     <AppointmentStatusBadge status={item.status} />

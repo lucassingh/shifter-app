@@ -2,15 +2,14 @@
 
 import { cookies } from "next/headers";
 import { DASHBOARD_HOME } from "@/config/site";
+import { defineAbilityFor } from "@/lib/permisos";
 import { normalizeText } from "@/lib/utils";
-import { CENTRO_DEMO_ID } from "@/mocks/data/centros";
 import { getCentro, getCentroBySlug, getDb, resetDb } from "@/mocks/db";
-import { accesosDe } from "./accesos";
 import { patientCode, verifyCredentials, verifyPatientCode } from "./credentials";
 import { loginPathFor } from "./current";
 import { resolveSession } from "./resolve";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, createSessionToken } from "./token";
-import { findStaffByEmail, patientSubject } from "./users";
+import { patientSubject } from "./users";
 
 export type SignInState =
   | { status: "idle" }
@@ -40,8 +39,8 @@ async function openSession(subject: string, via: string) {
 }
 
 /**
- * Pantalla de ingreso: la de Nodo Salud (sin centro) o la de un centro. En la
- * de un centro solo entra su gente; el centro sale del slug de la URL.
+ * Pantalla de ingreso: la de Nodo Salud (sin centro), solo para su equipo, o
+ * la de un centro, solo para su gente. El centro sale del slug de la URL.
  */
 function loginContext(formData: FormData) {
   const slug = String(formData.get("centro") ?? "");
@@ -65,11 +64,19 @@ export async function signInAction(_prev: SignInState, formData: FormData): Prom
   }
 
   const { via, centro } = loginContext(formData);
+  const suyo = getCentro(user.centroId);
+  if (via === "nodo" && user.centroId) {
+    return {
+      status: "error",
+      message: suyo
+        ? `Este ingreso es del equipo de Nodo Salud. Entrá desde el de ${suyo.nombre}: /${suyo.slug}/ingresar`
+        : "Este ingreso es del equipo de Nodo Salud.",
+    };
+  }
   if (via !== "nodo" && (!centro || user.centroId !== centro.id)) {
     return { status: "error", message: `Ese usuario no pertenece a ${centro?.nombre ?? "este centro"}.` };
   }
-  const suyo = getCentro(user.centroId);
-  if (user.role !== "superadmin" && suyo?.estado !== "activo") {
+  if (user.centroId && suyo?.estado !== "activo") {
     return { status: "error", message: suspendido(suyo?.nombre ?? "tu centro") };
   }
 
@@ -119,11 +126,9 @@ export async function patientSignInAction(_prev: SignInState, formData: FormData
   return { status: "success", redirectTo: safeRedirect(formData.get("next")), name: patient.firstName };
 }
 
-/** El paciente entra al centro de la pantalla de ingreso; en /login, al Centro Demo. */
+/** El paciente entra solo por la pantalla de ingreso de su centro. */
 function patientCentro(formData: FormData) {
-  const { via, centro } = loginContext(formData);
-  if (via === "nodo") return CENTRO_DEMO_ID;
-  return centro?.id;
+  return loginContext(formData).centro?.id;
 }
 
 export async function signOutAction() {
@@ -133,37 +138,10 @@ export async function signOutAction() {
   return { ok: true, redirectTo: loginPathFor(via) };
 }
 
-/**
- * Ayuda de la demo: cambiar de rol sin volver a loguearse. Solo entre los
- * accesos de la misma pantalla de ingreso por la que se entró.
- */
-export async function switchAccessAction(accessId: string) {
-  const store = await cookies();
-  const current = resolveSession(store.get(SESSION_COOKIE)?.value);
-  if (!current) return { ok: false as const };
-
-  const via = current.via;
-  const centro = via === "nodo" ? null : (getCentroBySlug(via)?.id ?? null);
-  const acceso = accesosDe(centro).find((item) => item.id === accessId);
-  if (!acceso) return { ok: false as const };
-
-  if (acceso.tipo === "personal") {
-    const user = findStaffByEmail(acceso.email);
-    if (!user) return { ok: false as const };
-    await openSession(user.id, via);
-  } else {
-    const centroId = centro ?? CENTRO_DEMO_ID;
-    const patient = getDb(centroId).patients.find((item) => item.dni === acceso.dni);
-    if (!patient) return { ok: false as const };
-    await openSession(patientSubject(centroId, patient.id), via);
-  }
-  return { ok: true as const };
-}
-
-/** Ayuda de la demo: vuelve todos los centros a sus datos semilla. Lo puede usar cualquiera con sesión. */
+/** Ayuda de la demo: vuelve todos los centros a sus datos semilla. Solo el equipo de Nodo Salud. */
 export async function resetDemoAction() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!resolveSession(token)) return { ok: false };
+  const session = resolveSession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!defineAbilityFor(session?.user).can("reset", "Demo")) return { ok: false };
   resetDb();
   return { ok: true };
 }

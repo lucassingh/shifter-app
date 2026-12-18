@@ -8,7 +8,6 @@ import { Topbar } from "@/components/layout/topbar";
 import { UserProvider } from "@/components/layout/user-provider";
 import { PageSkeleton } from "@/components/views/skeletons";
 import { brandCss, brandFor, brandMetadata } from "@/lib/brand";
-import { accesosDe } from "@/lib/session/accesos";
 import { getSession, type SessionCentro } from "@/lib/session/current";
 import { centroDeSesion } from "@/lib/session/resolve";
 import { SESSION_COOKIE } from "@/lib/session/token";
@@ -44,12 +43,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 }
 
 async function SessionShell({ children }: { children: React.ReactNode }) {
-  const { user, centro, via } = await getSession();
+  const { user, centro } = await getSession();
   const css = brandCss(centro?.apariencia);
-  const accesos = accesosDe(via === "nodo" ? null : (centro?.id ?? null));
 
   return (
-    <UserProvider value={{ user, brand: brandFor(centro), accesos }}>
+    <UserProvider value={{ user, brand: brandFor(centro) }}>
       {/* Marca blanca: los colores del centro pisan el bloque MARCA de theme.css. */}
       {css && <style>{css}</style>}
       <div className="flex min-h-dvh" data-centro={centro?.id}>

@@ -30,70 +30,42 @@ import {
 import { api } from "@/lib/api/browser";
 import type { AppointmentStatus, AvailabilityDay, AppointmentView } from "@/lib/api/types";
 import { capitalize } from "@/lib/dates";
-import type { Role } from "@/lib/session/users";
-import { useBrand } from "@/components/layout/user-provider";
+import { useAbility, useBrand, useCurrentUser } from "@/components/layout/user-provider";
 import { toast } from "@/lib/toast";
+import { accionesDisponibles, type AccionTurno } from "@/lib/turnos/ciclo";
 import { APPOINTMENT_KIND } from "@/lib/turnos/labels";
 
 type Change = { status?: AppointmentStatus; call?: boolean };
-type Action = { key: string; change: Change; label: string; done: string; icon: typeof CircleCheck; variant?: "outline" | "primary" };
+type Boton = { change: Change; label: string; done: string; icon: typeof CircleCheck };
+type Action = Boton & { key: AccionTurno; variant: "outline" | "primary" };
 
-/**
- * Qué puede hacer cada rol con un turno según su estado. La API valida lo
- * mismo: esto solo decide qué botones mostrar.
- * - Secretaría: confirma, marca la llegada, cancela y marca ausente.
- * - Profesional: ve la llegada, avisa "que pase", marca atendido o ausente.
- * - Paciente: confirma o cancela sus turnos futuros.
- * Los tres reprograman (ver `canReschedule`).
- */
-export function actionsFor(
-  appointment: Pick<AppointmentView, "status" | "date" | "calledAt">,
-  role: Role,
-  today: string,
-): Action[] {
-  const { status, date } = appointment;
-  const active = ["pending", "confirmed", "checked-in"].includes(status);
-  const future = date >= today;
-  const actions: Action[] = [];
-
-  if (role === "patient") {
-    if (status === "pending" && future)
-      actions.push({ key: "confirm", change: { status: "confirmed" }, label: "Confirmar asistencia", done: "Turno confirmado", icon: CircleCheck, variant: "primary" });
-    if (active && future && status !== "checked-in")
-      actions.push({ key: "cancel", change: { status: "cancelled" }, label: "Cancelar turno", done: "Turno cancelado", icon: CalendarX2 });
-    return actions;
-  }
-
-  if (role === "admin" && status === "pending")
-    actions.push({ key: "confirm", change: { status: "confirmed" }, label: "Confirmar", done: "Turno confirmado", icon: CircleCheck });
-  if (role === "admin" && ["pending", "confirmed"].includes(status) && date === today)
-    actions.push({ key: "arrived", change: { status: "checked-in" }, label: "Llegó: en sala", done: "Llegada registrada", icon: DoorOpen, variant: "primary" });
-  if (role === "professional" && status === "checked-in" && !appointment.calledAt)
-    actions.push({ key: "call", change: { call: true }, label: "Que pase", done: "Avisamos a recepción que pase", icon: BellRing, variant: "primary" });
-  if (status === "checked-in")
-    actions.push({ key: "done", change: { status: "completed" }, label: "Atendido", done: "Turno atendido", icon: Stethoscope, variant: role === "professional" && appointment.calledAt ? "primary" : "outline" });
-  if (active && date <= today)
-    actions.push({ key: "absent", change: { status: "no-show" }, label: "Ausente", done: "Marcado como ausente", icon: UserRoundX });
-  if (active && status !== "checked-in")
-    actions.push({ key: "cancel", change: { status: "cancelled" }, label: "Cancelar", done: "Turno cancelado", icon: CalendarX2 });
-  return actions;
-}
-
-const canReschedule = (appointment: Pick<AppointmentView, "status" | "date">, today: string) =>
-  ["pending", "confirmed"].includes(appointment.status) && appointment.date >= today;
+/** Cómo se ve cada acción del ciclo del turno (src/lib/turnos/ciclo). Reprogramar tiene su propio paso. */
+const BOTONES: Record<Exclude<AccionTurno, "reschedule">, Boton> = {
+  call: { change: { call: true }, label: "Que pase", done: "Avisamos a recepción que pase", icon: BellRing },
+  "check-in": { change: { status: "checked-in" }, label: "Llegó: en sala", done: "Llegada registrada", icon: DoorOpen },
+  attend: { change: { status: "completed" }, label: "Atendido", done: "Turno atendido", icon: Stethoscope },
+  confirm: { change: { status: "confirmed" }, label: "Confirmar turno", done: "Turno confirmado", icon: CircleCheck },
+  "no-show": { change: { status: "no-show" }, label: "Ausente", done: "Marcado como ausente", icon: UserRoundX },
+  cancel: { change: { status: "cancelled" }, label: "Cancelar turno", done: "Turno cancelado", icon: CalendarX2 },
+};
 
 type Props = {
   appointment: AppointmentView;
-  role: Role;
   today: string;
   /** Texto del centro para el paciente ("Llegá 10 minutos antes…"). */
   centroName?: string;
   children: React.ReactNode;
 };
 
-export function AppointmentSheet({ appointment, role, today, centroName: centroProp, children }: Props) {
+/**
+ * Ficha de un turno. Los botones son lo que el ciclo del turno permite en su
+ * estado y los permisos de quien mira dejan hacer; la API chequea lo mismo.
+ */
+export function AppointmentSheet({ appointment, today, centroName: centroProp, children }: Props) {
   const router = useRouter();
   const brand = useBrand();
+  const ability = useAbility();
+  const user = useCurrentUser();
   const centroName = centroProp ?? brand?.centroName ?? undefined;
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(appointment);
@@ -152,8 +124,15 @@ export function AppointmentSheet({ appointment, role, today, centroName: centroP
     }
   }
 
-  const actions = actionsFor(current, role, today);
-  const reschedulable = canReschedule(current, today);
+  const disponibles = accionesDisponibles(ability, current, today);
+  // La principal es la primera que hace avanzar el turno; cancelar o marcar ausente nunca se destacan.
+  const principal = disponibles.find((key) => key !== "cancel" && key !== "no-show" && key !== "reschedule");
+  const actions: Action[] = disponibles
+    .filter((key): key is Exclude<AccionTurno, "reschedule"> => key !== "reschedule")
+    .map((key) => ({ key, ...BOTONES[key], variant: key === principal ? "primary" : "outline" }));
+  const reschedulable = disponibles.includes("reschedule");
+  // El paciente de este turno ve sus indicaciones; el equipo del centro, los datos del paciente.
+  const esSuyo = Boolean(user?.patientId) && user?.patientId === current.patientId;
   const busy = pending !== null;
 
   return (
@@ -192,13 +171,17 @@ export function AppointmentSheet({ appointment, role, today, centroName: centroP
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-4 text-sm">
-                {role !== "patient" && (
+                {!esSuyo && (
                   <div className="col-span-2 space-y-1">
                     <dt className="text-xs text-muted-foreground">Paciente</dt>
                     <dd className="font-medium">
-                      <Link href={`/dashboard/pacientes/${current.patientId}`} className="underline-offset-4 hover:underline">
-                        {current.patientName}
-                      </Link>
+                      {ability.can("list", "Patient") ? (
+                        <Link href={`/dashboard/pacientes/${current.patientId}`} className="underline-offset-4 hover:underline">
+                          {current.patientName}
+                        </Link>
+                      ) : (
+                        current.patientName
+                      )}
                       <span className="block text-[13px] font-normal text-muted-foreground">
                         DNI {formatDni(current.patientDni)} · <Phone aria-hidden className="inline size-3" /> {current.patientPhone}
                       </span>
@@ -225,7 +208,7 @@ export function AppointmentSheet({ appointment, role, today, centroName: centroP
                 </div>
               </dl>
 
-              {role === "patient" && current.date >= today && current.status !== "cancelled" && (
+              {esSuyo && current.date >= today && current.status !== "cancelled" && (
                 <div className="space-y-2 rounded-xl bg-muted/60 p-4 text-sm">
                   <p className="font-medium">Antes de tu consulta</p>
                   <p className="text-muted-foreground">
@@ -252,7 +235,7 @@ export function AppointmentSheet({ appointment, role, today, centroName: centroP
               {actions.map((action) => {
                 const Icon = action.icon;
                 return (
-                  <Button key={action.key} variant={action.variant ?? "outline"} disabled={busy} onClick={() => void run(action)}>
+                  <Button key={action.key} variant={action.variant} disabled={busy} onClick={() => void run(action)}>
                     {pending === action.key ? <LoaderCircle aria-hidden className="animate-spin" /> : <Icon aria-hidden />}
                     {action.label}
                   </Button>
@@ -264,13 +247,13 @@ export function AppointmentSheet({ appointment, role, today, centroName: centroP
                   Reprogramar
                 </Button>
               )}
-              {role === "patient" && current.status !== "cancelled" && current.date >= today && (
+              {esSuyo && current.status !== "cancelled" && current.date >= today && (
                 <Button variant="ghost" onClick={() => downloadIcs(current, centroName)}>
                   <CalendarPlus aria-hidden />
                   Agregar al calendario
                 </Button>
               )}
-              {actions.length === 0 && !reschedulable && role !== "patient" && (
+              {actions.length === 0 && !reschedulable && !esSuyo && (
                 <p className="text-sm text-muted-foreground">Este turno ya está cerrado.</p>
               )}
             </>

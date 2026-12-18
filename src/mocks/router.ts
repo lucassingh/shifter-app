@@ -1,3 +1,4 @@
+import { defineAbilityFor } from "@/lib/permisos";
 import { readCookie, resolveSession } from "@/lib/session/resolve";
 import { SESSION_COOKIE } from "@/lib/session/token";
 import { centroRoutes } from "./centro-routes";
@@ -16,6 +17,10 @@ export { MOCK_API_PREFIX };
  * Aislamiento entre centros: cada pedido se resuelve con la sesión de la
  * cookie. El centro y el rol salen de ahí; una ruta de centro recibe solo la
  * base de ese centro, y el superadmin no entra a ninguna (no ve pacientes).
+ *
+ * Permisos: cada ruta declara el suyo y se chequea con la tabla única de
+ * src/lib/permisos antes del handler. Lo que depende del registro (sus turnos,
+ * sus pacientes) lo filtra el handler con la misma tabla.
  *
  * Variables de entorno:
  *   MOCK_API_DELAY_MS      latencia base en ms (default 350, con ±30 % de variación)
@@ -52,18 +57,16 @@ export async function handleMockRequest(request: Request): Promise<Response> {
   const session = resolveSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
   if (!session) return errorResponse(401, "Tu sesión venció. Volvé a ingresar.");
   const actor = session.user;
+  const ability = defineAbilityFor(actor);
 
   if (route.scope === "plataforma") {
-    if (actor.role !== "superadmin") return errorResponse(403, "Solo el equipo de Nodo Salud administra la plataforma.");
-    return route.handler({ url, params, request, actor });
+    if (!ability.can(...route.permiso)) return errorResponse(403, "Solo el equipo de Nodo Salud administra la plataforma.");
+    return route.handler({ url, params, request, actor, ability });
   }
 
+  // Aislamiento: la base es la del centro de la sesión. Sin centro (superadmin), no hay datos de ninguno.
   const centro = getCentro(actor.centroId);
-  if (actor.role === "superadmin" || !centro) {
-    return errorResponse(403, "Los datos de cada centro los ve solo su gente.");
-  }
-  if (route.roles && !route.roles.includes(actor.role)) {
-    return errorResponse(403, "Tu rol no tiene acceso a esto.");
-  }
-  return route.handler({ url, params, request, actor, db: getDb(centro.id), centro });
+  if (!centro) return errorResponse(403, "Los datos de cada centro los ve solo su gente.");
+  if (!ability.can(...route.permiso)) return errorResponse(403, "Tu usuario no tiene permiso para esto.");
+  return route.handler({ url, params, request, actor, ability, db: getDb(centro.id), centro });
 }

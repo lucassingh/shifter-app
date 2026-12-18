@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { useSidebar } from "@/components/layout/sidebar-provider";
-import { useBrand, useCurrentUser } from "@/components/layout/user-provider";
+import { useAbility, useBrand, useCurrentUser } from "@/components/layout/user-provider";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -126,10 +126,11 @@ function ActiveNavSections(props: Omit<ItemProps, "pathname">) {
 }
 
 function NavSections(props: ItemProps) {
+  const ability = useAbility();
   const role = useCurrentUser()?.role ?? "patient";
   return (
     <div className="flex flex-col gap-5">
-      {navigationFor(role).map((section) => (
+      {navigationFor(ability, role).map((section) => (
         <NavSectionBlock key={section.label} section={section} {...props} />
       ))}
     </div>

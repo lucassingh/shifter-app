@@ -74,9 +74,10 @@ export function LoginScreen({ logo, isotipo, initials, name, title, subtitle, ba
           </Suspense>
         </Card>
 
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-          <ShieldCheck aria-hidden className="size-3.5" />
-          Conexión segura y contraseña cifrada. Entorno de demostración con datos ficticios.
+        {/* Una sola línea corta: el escudo queda alineado con el texto en cualquier ancho. */}
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-xs leading-none text-muted-foreground">
+          <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
+          <span className="whitespace-nowrap">Conexión cifrada · Demo con datos ficticios</span>
         </p>
       </div>
     </main>

@@ -13,7 +13,8 @@ import type { AppointmentStatus, AppointmentsQuery } from "@/lib/api/types";
 import { addDays, businessToday, capitalize, formatRelativeDay } from "@/lib/dates";
 import { getRouteMetadata } from "@/lib/navigation";
 import { withParams } from "@/lib/url";
-import { getCurrentUser } from "@/lib/session/current";
+import { alcanzaTodo } from "@/lib/permisos";
+import { requireAbility } from "@/lib/session/current";
 import { APPOINTMENT_STATUS } from "@/lib/turnos/labels";
 
 export const metadata = getRouteMetadata("/dashboard/turnos");
@@ -31,8 +32,12 @@ const str = (value: string | string[] | undefined) => (typeof value === "string"
 
 export default async function AppointmentsPage({ searchParams }: PageProps<"/dashboard/turnos">) {
   const params = await searchParams;
-  const user = await getCurrentUser();
+  const { user, ability } = await requireAbility("list", "Appointment");
   const today = businessToday();
+  // La API ya devuelve solo los turnos que la sesión puede ver; esto decide qué mostrar.
+  const todoElCentro = alcanzaTodo(ability, "read", "Appointment");
+  const vePacientes = ability.can("list", "Patient");
+  const esPaciente = Boolean(user.patientId);
 
   const range = RANGES.some((item) => item.value === params.rango) ? (params.rango as string) : "proximos";
   const status = str(params.estado) as AppointmentStatus | undefined;
@@ -45,16 +50,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
   if (range === "hoy") query.date = today;
   if (range === "manana") query.date = addDays(today, 1);
   if (range === "pasados") query.to = addDays(today, -1);
-  if (user.role === "professional") query.professionalId = user.professionalId;
-  else if (user.role === "patient") query.patientId = user.patientId;
-  else query.professionalId = professionalParam;
+  if (todoElCentro) query.professionalId = professionalParam;
 
   const [result, professionals] = await Promise.all([
     api.appointments.list(query),
-    user.role === "admin" ? api.professionals.list() : Promise.resolve([]),
+    todoElCentro ? api.professionals.list() : Promise.resolve([]),
   ]);
 
-  const isPatient = user.role === "patient";
   const current = { rango: range === "proximos" ? undefined : range, estado: status, q, profesional: professionalParam };
   const pageHref = (target: number) =>
     withParams("/dashboard/turnos", current, { page: target > 1 ? String(target) : undefined });
@@ -62,20 +64,24 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
   return (
     <>
       <PageHeader
-        eyebrow={isPatient ? "Tus turnos" : "Operación"}
-        title={user.role === "admin" ? "Turnos" : "Mis turnos"}
+        eyebrow={esPaciente ? "Tus turnos" : "Operación"}
+        title={todoElCentro ? "Turnos" : "Mis turnos"}
         description={
-          isPatient
+          esPaciente
             ? "Confirmá, cancelá o agregá tus turnos al calendario."
-            : "Tocá un turno para confirmarlo, marcar la llegada o cancelarlo."
+            : todoElCentro
+              ? "Tocá un turno para confirmarlo, marcar la llegada o cancelarlo."
+              : "Tocá un turno para avisar que pase o marcarlo atendido."
         }
         actions={
-          <Button asChild>
-            <Link href="/dashboard/nuevo-turno">
-              <CalendarPlus />
-              {isPatient ? "Sacar turno" : "Nuevo turno"}
-            </Link>
-          </Button>
+          ability.can("create", "Appointment") && (
+            <Button asChild>
+              <Link href="/dashboard/nuevo-turno">
+                <CalendarPlus />
+                Sacar turno
+              </Link>
+            </Button>
+          )
         }
       />
       <PageBody>
@@ -93,8 +99,8 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
             }))}
           />
           <div className="flex flex-col gap-2 sm:flex-row">
-            {!isPatient && <UrlSearch placeholder="Paciente, DNI o profesional" label="Buscar turnos" />}
-            {user.role === "admin" && (
+            {vePacientes && <UrlSearch placeholder="Paciente, DNI o profesional" label="Buscar turnos" />}
+            {todoElCentro && (
               <UrlSelect
                 param="profesional"
                 label="Filtrar por profesional"
@@ -124,8 +130,8 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
               <TableHeader>
                 <TableRow>
                   <TableHead>Fecha y hora</TableHead>
-                  {!isPatient && <TableHead>Paciente</TableHead>}
-                  {user.role !== "professional" && <TableHead>Profesional</TableHead>}
+                  {vePacientes && <TableHead>Paciente</TableHead>}
+                  {!user.professionalId && <TableHead>Profesional</TableHead>}
                   <TableHead className="hidden md:table-cell">Cobertura</TableHead>
                   <TableHead className="hidden xl:table-cell">Canal</TableHead>
                   <TableHead>Estado</TableHead>
@@ -139,13 +145,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
                       <span className="font-medium">{capitalize(formatRelativeDay(item.date, today))}</span>
                       <span className="ml-2 tabular-nums text-muted-foreground">{item.time}</span>
                     </TableCell>
-                    {!isPatient && (
+                    {vePacientes && (
                       <TableCell>
                         <span className="block font-medium">{item.patientName}</span>
                         <span className="text-xs tabular-nums text-muted-foreground">DNI {formatDni(item.patientDni)}</span>
                       </TableCell>
                     )}
-                    {user.role !== "professional" && (
+                    {!user.professionalId && (
                       <TableCell>
                         <span className="block">{item.professionalName}</span>
                         <span className="text-xs text-muted-foreground">{item.specialtyName}</span>
@@ -159,7 +165,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/das
                       <AppointmentStatusBadge status={item.status} />
                     </TableCell>
                     <TableCell>
-                      <AppointmentSheet appointment={item} role={user.role} today={today}>
+                      <AppointmentSheet appointment={item} today={today}>
                         <Button variant="ghost" size="sm" aria-label={`Ver turno de ${item.patientName}, ${item.date} ${item.time}`}>
                           Ver
                         </Button>

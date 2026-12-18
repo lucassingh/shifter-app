@@ -118,13 +118,14 @@ export const centroRoutes: Route[] = [
     method: "GET",
     pattern: /^\/centro$/,
     scope: "centro",
+    permiso: ["read", "MiCentro"],
     handler: ({ centro }) => Response.json(centroPropio(centro)),
   },
   {
     method: "PATCH",
     pattern: /^\/centro\/apariencia$/,
     scope: "centro",
-    roles: ["admin"],
+    permiso: ["update", "Apariencia"],
     handler: async ({ request, centro }) => {
       const body = await readJson<Apariencia & { restablecer?: boolean }>(request);
       if (!body) return errorResponse(422, "Faltan los datos de la apariencia.");
@@ -142,7 +143,7 @@ export const centroRoutes: Route[] = [
     method: "POST",
     pattern: /^\/centro\/consultorios$/,
     scope: "centro",
-    roles: ["admin"],
+    permiso: ["create", "Consultorio"],
     handler: async ({ request, centro }) => {
       const body = await readJson<{ nombre?: string; piso?: string }>(request);
       const nombre = body?.nombre?.trim() ?? "";
@@ -159,7 +160,7 @@ export const centroRoutes: Route[] = [
     method: "POST",
     pattern: /^\/professionals$/,
     scope: "centro",
-    roles: ["admin"],
+    permiso: ["create", "Professional"],
     handler: async ({ request, db }) => {
       const input = await readJson<ProfesionalInput>(request);
       const problem = professionalProblem(input, db);
@@ -194,7 +195,7 @@ export const centroRoutes: Route[] = [
     method: "PATCH",
     pattern: /^\/professionals\/([^/]+)$/,
     scope: "centro",
-    roles: ["admin"],
+    permiso: ["update", "Professional"],
     handler: async ({ params: [id], request, db }) => {
       const professional = db.professionals.find((item) => item.id === decodeURIComponent(id));
       if (!professional) return errorResponse(404, "No existe ese profesional.");
@@ -210,7 +211,7 @@ export const centroRoutes: Route[] = [
     method: "DELETE",
     pattern: /^\/professionals\/([^/]+)$/,
     scope: "centro",
-    roles: ["admin"],
+    permiso: ["delete", "Professional"],
     handler: ({ params: [id], db }) => {
       const index = db.professionals.findIndex((item) => item.id === decodeURIComponent(id));
       if (index < 0) return errorResponse(404, "No existe ese profesional.");

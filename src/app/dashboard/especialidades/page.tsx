@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api/server";
 import type { SpecialtyArea } from "@/lib/api/types";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/especialidades");
 
@@ -19,7 +19,7 @@ const AREAS: { id: SpecialtyArea; label: string }[] = [
 ];
 
 export default async function SpecialtiesPage() {
-  await requireRole(["admin", "patient"]);
+  await requireAbility("list", "Specialty");
   const [specialties, professionals] = await Promise.all([api.specialties.list(), api.professionals.list()]);
 
   return (

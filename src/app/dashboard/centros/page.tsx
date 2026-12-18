@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/server";
 import { businessToday } from "@/lib/dates";
 import { getRouteMetadata } from "@/lib/navigation";
-import { requireRole } from "@/lib/session/current";
+import { requireAbility } from "@/lib/session/current";
 
 export const metadata = getRouteMetadata("/dashboard/centros");
 
 export default async function CentrosPage() {
-  await requireRole(["superadmin"]);
+  await requireAbility("list", "Centro");
   const centros = await api.plataforma.centros();
 
   return (

@@ -1,6 +1,5 @@
-import { CalendarPlus, Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { AppointmentSheet } from "@/components/turnos/appointment-sheet";
 import { AppointmentStatusBadge, ChannelBadge } from "@/components/turnos/badges";
@@ -11,22 +10,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ApiError } from "@/lib/api/http";
 import { api } from "@/lib/api/server";
 import { businessToday, formatNumericDate, formatShortDate } from "@/lib/dates";
-import { requireRole } from "@/lib/session/current";
+import { alcanzaTodo } from "@/lib/permisos";
+import { requireAbility } from "@/lib/session/current";
 
 export default async function PatientPage({ params }: PageProps<"/dashboard/pacientes/[id]">) {
   const { id } = await params;
-  const user = await requireRole(["admin", "professional"]);
+  const { ability } = await requireAbility("list", "Patient");
   const today = businessToday();
   const patient = await api.patients.get(id).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
-  const history = await api.appointments.list({
-    patientId: patient.id,
-    professionalId: user.role === "professional" ? user.professionalId : undefined,
-    pageSize: 50,
-  });
-  if (user.role === "professional" && history.total === 0) redirect("/dashboard/pacientes");
+  // La API ya recorta: un profesional solo llega a sus pacientes y ve los turnos con él.
+  const history = await api.appointments.list({ patientId: patient.id, pageSize: 50 });
+  const todoElCentro = alcanzaTodo(ability, "read", "Appointment");
 
   const whatsapp = `https://wa.me/549${patient.phone.replace(/\D/g, "")}`;
 
@@ -37,14 +34,9 @@ export default async function PatientPage({ params }: PageProps<"/dashboard/paci
         title={patient.fullName}
         description={`${patient.age} años · DNI ${formatDni(patient.dni)} · ${patient.insuranceName}${patient.insuranceNumber ? ` · Afiliado ${patient.insuranceNumber}` : ""}`}
         actions={
-          <>
-            <Button variant="outline" asChild>
-              <a href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>
-            </Button>
-            <Button asChild>
-              <Link href="/dashboard/nuevo-turno"><CalendarPlus />Dar turno</Link>
-            </Button>
-          </>
+          <Button variant="outline" asChild>
+            <a href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>
+          </Button>
         }
       />
       <PageBody>
@@ -75,7 +67,7 @@ export default async function PatientPage({ params }: PageProps<"/dashboard/paci
             <CardHeader>
               <div>
                 <CardTitle>Historial de turnos</CardTitle>
-                <CardDescription>{history.total} turnos{user.role === "professional" ? " con vos" : " en el centro"}.</CardDescription>
+                <CardDescription>{history.total} turnos{todoElCentro ? " en el centro" : " con vos"}.</CardDescription>
               </div>
               {patient.tags.includes("Nuevo") && <Badge variant="success">Paciente nuevo</Badge>}
             </CardHeader>
@@ -83,7 +75,7 @@ export default async function PatientPage({ params }: PageProps<"/dashboard/paci
               <ul className="divide-y divide-border">
                 {history.data.map((item) => (
                   <li key={item.id}>
-                    <AppointmentSheet appointment={item} role={user.role} today={today}>
+                    <AppointmentSheet appointment={item} today={today}>
                       <button type="button" className="flex w-full items-center gap-3 rounded-md py-2.5 text-left text-sm transition-colors hover:bg-muted/60">
                         <span className="w-28 shrink-0 tabular-nums text-muted-foreground">{formatShortDate(item.date)} · {item.time}</span>
                         <span className="min-w-0 flex-1">

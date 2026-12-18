@@ -1,13 +1,12 @@
-import { CENTRO_DEMO_ID } from "@/mocks/data/centros";
 import { PACIENTES_DEMO } from "@/mocks/data/pacientes-demo";
 import { STAFF_USERS, staffUsers, type Role } from "./users";
 
 /**
- * Accesos rápidos de la demo: las pills del login y el "Ver como" del menú.
+ * Accesos rápidos de la demo: las pills de la pantalla de ingreso.
  *
- * - /login (Nodo Salud): el superadmin y los tres roles del Centro Demo, que no
- *   cargó apariencia propia y por eso se ve con la marca de Nodo Salud.
- * - /<slug>/ingresar: la secretaría, un profesional y el paciente de ese centro.
+ * - /login (Nodo Salud): solo el equipo de Nodo Salud (superadmin).
+ * - /<slug>/ingresar: la secretaría, un profesional y el paciente de ese
+ *   centro. Nunca el superadmin: no pertenece a ningún centro.
  */
 export type Acceso = {
   id: string;
@@ -32,12 +31,12 @@ const corto = (name: string) => {
   return words.length > 2 && /^(Dr|Dra|Lic)\.$/.test(words[0]) ? `${words[0]} ${words.at(-1)}` : name;
 };
 
-function delCentro(centroId: string, centroEnDetalle = false): Acceso[] {
+function delCentro(centroId: string): Acceso[] {
   const personal: Acceso[] = staffUsers().filter((user) => user.centroId === centroId).map((user) => ({
     id: user.id,
     rol: user.role,
     titulo: TITULO[user.role],
-    detalle: user.role === "admin" ? (centroEnDetalle ? "Centro Demo" : "General") : corto(user.name),
+    detalle: user.role === "admin" ? "General" : corto(user.name),
     tipo: "personal",
     email: user.email,
   }));
@@ -71,7 +70,6 @@ export function accesosDe(centroId: string | null): Acceso[] {
           tipo: "personal",
           email: user.email,
         })),
-        ...delCentro(CENTRO_DEMO_ID, true),
       ];
   // Uno por rol, en el orden de la plataforma al paciente.
   const unoPorRol = new Map<Role, Acceso>();

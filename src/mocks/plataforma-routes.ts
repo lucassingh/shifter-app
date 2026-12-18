@@ -64,12 +64,14 @@ export const plataformaRoutes: Route[] = [
     method: "GET",
     pattern: /^\/plataforma\/centros$/,
     scope: "plataforma",
+    permiso: ["list", "Centro"],
     handler: () => Response.json(getCentros().map(toPlataforma)),
   },
   {
     method: "GET",
     pattern: /^\/plataforma\/resumen$/,
     scope: "plataforma",
+    permiso: ["read", "Plataforma"],
     handler: () => {
       const centros = getCentros().map(toPlataforma);
       const resumen: PlataformaResumen = {
@@ -87,6 +89,7 @@ export const plataformaRoutes: Route[] = [
     method: "POST",
     pattern: /^\/plataforma\/centros$/,
     scope: "plataforma",
+    permiso: ["create", "Centro"],
     handler: async ({ request }) => {
       const body = await readJson<NuevoCentroInput>(request);
       const nombre = body?.nombre?.trim() ?? "";
@@ -137,6 +140,7 @@ export const plataformaRoutes: Route[] = [
     method: "PATCH",
     pattern: /^\/plataforma\/centros\/([^/]+)$/,
     scope: "plataforma",
+    permiso: ["update", "Centro"],
     handler: async ({ params: [id], request }) => {
       const centro = getCentros().find((item) => item.id === decodeURIComponent(id));
       if (!centro) return errorResponse(404, "No existe ese centro.");
