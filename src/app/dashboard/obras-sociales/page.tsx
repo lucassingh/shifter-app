@@ -35,7 +35,7 @@ export default async function InsurancesPage({ searchParams }: PageProps<"/dashb
       <PageHeader
         eyebrow="Directorio"
         title="Obras sociales y prepagas"
-        description="Las coberturas de los pacientes de Bilbao + Bourdichon y quién las atiende. Un solo registro por cobertura."
+        description="Las coberturas que acepta el centro y quién las atiende. Un solo registro por cobertura."
       />
       <PageBody>
         <Card className="flex items-start gap-3 border-success/25 bg-success/5 p-5">

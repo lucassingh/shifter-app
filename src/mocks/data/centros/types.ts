@@ -1,11 +1,14 @@
 /**
  * Datos semilla de los centros (tenants) de Nodo Salud.
  *
- * Cada centro trae su marca, su oferta (áreas, profesionales, servicios) y las
- * coberturas que acepta. Lo que se muestra en el portal público sale de acá;
- * en la etapa 3 lo mismo pasa a leerse desde el repositorio multitenant.
- * Acá NO van pacientes ni turnos: eso vive aparte y nunca llega al portal.
+ * Cada centro trae su marca, su oferta (áreas, profesionales, servicios), las
+ * coberturas que acepta y cómo atiende cada profesional (agenda). De acá salen
+ * el portal público y la base de cada centro en la API simulada (src/mocks/db.ts).
+ * Acá NO van pacientes ni turnos: eso vive en la base de cada centro y nunca
+ * llega al portal.
  */
+
+import type { BookingRule, ScheduleBlock, SpecialtyArea } from "@/lib/api/types";
 
 export type CoberturaTipo = "particular" | "prepaga" | "obra-social" | "mutual";
 
@@ -33,6 +36,8 @@ export type MarcaCentro = {
   isotipo: string;
   /** Favicon de su portal y de su panel. Si falta, se usa el de Nodo Salud. */
   favicon?: string;
+  /** El color en modo oscuro del panel (más claro, con texto oscuro encima). */
+  colorOscuro?: string;
   /** Foto de portada del portal. */
   portada: { src: string; alt: string };
 };
@@ -105,6 +110,42 @@ export type Consultorio = {
   piso: string;
 };
 
+/**
+ * Cómo atiende cada profesional o servicio: lo que usa el turnero y no se
+ * muestra tal cual en el portal (horarios, duración, reglas que aplica solo).
+ */
+export type AgendaProfesional = {
+  especialidadIds: string[];
+  horarios: ScheduleBlock[];
+  /** Duración de cada turno en minutos. */
+  duracion: number;
+  reglas?: BookingRule[];
+  /** Aviso para pacientes en el panel. */
+  nota?: string;
+  /** Texto en rojo del turnero anterior, para mostrar el antes y el después. */
+  notaAnterior?: string;
+  /** Número propio al que derivaba el turnero anterior. */
+  whatsappAnterior?: string;
+};
+
+export type AgendaCentro = {
+  /** Especialidades del turnero (más finas que las áreas del portal). */
+  especialidades: { id: string; nombre: string; area: SpecialtyArea }[];
+  /** Por id de profesional o de servicio. Sin entrada: no tiene agenda online. */
+  porProfesional: Record<string, AgendaProfesional>;
+  /** Cómo figuraba cada cobertura en el sistema anterior (duplicados, errores). */
+  nombresAnteriores?: Record<string, string[]>;
+  /** Profesionales con más demanda: la demo les genera agendas casi llenas. */
+  demandaAlta?: string[];
+};
+
+/** Fee mensual del centro (sin montos: el modelo es implementación + fee). */
+export type CuotaCentro = {
+  estado: "al-dia" | "vencida";
+  /** Próximo vencimiento si está al día; desde cuándo, si está vencida. */
+  fecha: string;
+};
+
 export type CentroSeed = {
   /** Identificador interno y estable del centro (tenant). Nombra su carpeta de marca en /public/centros/<id>/. */
   id: string;
@@ -122,11 +163,18 @@ export type CentroSeed = {
   publicado: boolean;
   /** Marca los datos inventados para la demo (honorarios, consultorios, coberturas). */
   datosDeDemo: boolean;
-  marca: MarcaCentro;
+  /** Centro inventado para mostrar el producto (no es un cliente). */
+  ficticio?: boolean;
+  /** Fecha de alta en Nodo Salud. */
+  alta: string;
+  cuota: CuotaCentro;
+  /** Apariencia propia. null: el centro no cargó una y usa la de Nodo Salud. */
+  marca: MarcaCentro | null;
   bienvenida: { titulo: string; bajada: string };
   areas: Area[];
   consultorios: Consultorio[];
   profesionales: ProfesionalCentro[];
   servicios: ServicioCentro[];
   coberturas: Cobertura[];
+  agenda: AgendaCentro;
 };

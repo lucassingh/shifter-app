@@ -1,7 +1,9 @@
 "use client";
 
-import { LogOut, Monitor, Moon, Sun, SunMoon } from "lucide-react";
+import { LogOut, Monitor, Moon, RotateCcw, Sun, SunMoon, UsersRound } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -20,9 +22,10 @@ import {
 import { userNavigationFor } from "@/config/navigation";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useTheme } from "@/hooks/use-theme";
-import { useCurrentUser } from "@/components/layout/user-provider";
-import { currentUser as fallbackUser } from "@/lib/auth";
+import { useCurrentUser, useDemoAccess } from "@/components/layout/user-provider";
 import type { ThemePreference } from "@/lib/preferences";
+import { resetDemoAction, switchAccessAction } from "@/lib/session/actions";
+import { toast } from "@/lib/toast";
 
 const themeOptions = [
   { value: "light", label: "Claro", icon: Sun },
@@ -33,7 +36,33 @@ const themeOptions = [
 export function UserMenu() {
   const { theme, setTheme } = useTheme();
   const { signOut } = useSignOut();
-  const currentUser = useCurrentUser() ?? fallbackUser;
+  const currentUser = useCurrentUser();
+  const accesos = useDemoAccess();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  if (!currentUser) return null;
+
+  /** Ayuda de la demo: cambia de rol sin volver a loguearse. */
+  function switchTo(id: string, label: string) {
+    startTransition(async () => {
+      const result = await switchAccessAction(id);
+      if (!result.ok) {
+        toast.error("No pudimos cambiar de rol");
+        return;
+      }
+      toast.success(`Ahora ves el panel como ${label}`);
+      router.push("/dashboard");
+      router.refresh();
+    });
+  }
+
+  function resetDemo() {
+    startTransition(async () => {
+      await resetDemoAction();
+      toast.success("Demo reiniciada", { description: "Todos los centros volvieron a sus datos iniciales." });
+      router.refresh();
+    });
+  }
 
   return (
     <DropdownMenu>
@@ -93,6 +122,43 @@ export function UserMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+        </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          Demo
+        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          {accesos.length > 1 && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <UsersRound aria-hidden />
+                Ver como…
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="min-w-56">
+                <DropdownMenuRadioGroup
+                  value={accesos.find((item) => item.rol === currentUser.role)?.id}
+                  onValueChange={(id) => {
+                    const acceso = accesos.find((item) => item.id === id);
+                    if (acceso) switchTo(acceso.id, acceso.titulo.toLowerCase());
+                  }}
+                >
+                  {accesos.map((acceso) => (
+                    <DropdownMenuRadioItem key={acceso.id} value={acceso.id}>
+                      <span className="flex min-w-0 flex-col">
+                        <span>{acceso.titulo}</span>
+                        <span className="truncate text-xs text-muted-foreground">{acceso.detalle}</span>
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          <DropdownMenuItem onSelect={resetDemo}>
+            <RotateCcw aria-hidden />
+            Reiniciar demo
+          </DropdownMenuItem>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />

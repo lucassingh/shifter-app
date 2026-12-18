@@ -10,10 +10,8 @@ export const siteConfig = {
   description: "Turnos y gestión para centros de salud. Cada turno, en su lugar.",
   /** Dominio público: resuelve las URL absolutas de las imágenes para redes (Open Graph). */
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://shifter-app.vercel.app",
-  /** Sede donde atienden los profesionales. */
-  location: "Consultorios de la Recta · Córdoba",
-  /** El isotipo es el componente BrandMark (src/components/brand). */
-  logo: null as string | null,
+  /** Logo de Nodo Salud; cada centro usa el suyo (src/lib/brand.ts). */
+  logo: "/brand/nodo-salud.svg",
   lang: "es",
   locale: "es-AR",
   /** Zona horaria del negocio: define "hoy" en la agenda y en los turnos. */

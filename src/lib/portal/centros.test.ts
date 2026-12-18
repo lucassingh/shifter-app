@@ -1,6 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { getCentro, resetDb } from "@/mocks/db";
 import { getPortalCentro, sacarTurnoHref, slugsPublicados, slugValido } from "./centros";
+
+afterEach(() => {
+  resetDb();
+});
 
 describe("portal de un centro", () => {
   it("publica el portal de Consultorios de la Recta en /nodo-recta", () => {
@@ -44,6 +49,25 @@ describe("portal de un centro", () => {
     expect(slugValido("login")).toBe(false);
     expect(slugValido("Con Recta")).toBe(false);
     expect(slugValido("centro-norte")).toBe(true);
+  });
+
+  it("sigue lo que define el superadmin: URL, suspensión y publicación", () => {
+    const recta = getCentro("recta")!;
+    recta.slug = "la-recta";
+    expect(getPortalCentro("nodo-recta")).toBeNull();
+    expect(getPortalCentro("la-recta")?.nombre).toBe("Consultorios de la Recta");
+
+    recta.estado = "suspendido";
+    expect(getPortalCentro("la-recta")?.suspendido).toBe(true);
+
+    recta.publicado = false;
+    expect(getPortalCentro("la-recta")).toBeNull();
+    expect(slugsPublicados()).not.toContain("la-recta");
+  });
+
+  it("un centro sin su sitio cargado no tiene portal aunque esté publicado", () => {
+    getCentro("demo")!.publicado = true;
+    expect(getPortalCentro("centro-demo")).toBeNull();
   });
 
   it("arma el link al turnero con el profesional elegido", () => {

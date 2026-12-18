@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronRight, Clock, ShieldCheck, Users } from "lucide-react";
+import { CalendarPlus, ChevronRight, Clock, ShieldCheck, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { OccupancyBar, ProfessionalAvatar } from "@/components/turnos/people";
@@ -34,15 +34,25 @@ export default async function ProfessionalsPage({ searchParams }: PageProps<"/da
         description={
           isPatient
             ? "Elegí con quién atenderte, mirá sus coberturas y sacá turno al instante."
-            : "Horarios, coberturas y reglas de atención del Dr. Bilbao, el mapeo de lunares y la Dra. Bourdichon."
+            : "Horarios, coberturas y reglas de atención de cada profesional del centro."
         }
         actions={
-          <Button asChild>
-            <Link href="/dashboard/nuevo-turno">
-              <CalendarPlus />
-              {isPatient ? "Sacar turno" : "Dar un turno"}
-            </Link>
-          </Button>
+          <>
+            {user.role === "admin" && (
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/profesionales/nuevo">
+                  <UserPlus />
+                  Nuevo profesional
+                </Link>
+              </Button>
+            )}
+            <Button asChild>
+              <Link href="/dashboard/nuevo-turno">
+                <CalendarPlus />
+                {isPatient ? "Sacar turno" : "Dar un turno"}
+              </Link>
+            </Button>
+          </>
         }
       />
       <PageBody>

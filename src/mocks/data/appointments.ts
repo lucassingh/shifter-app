@@ -8,7 +8,6 @@ import type {
   ReminderState,
 } from "@/lib/api/types";
 import { addDays, daysBetween, fromMinutes, toMinutes, weekdayOf } from "@/lib/dates";
-import { PEDIATRIC_SPECIALTIES } from "./catalog";
 import { localIso, type Random } from "./people";
 
 /** Días hacia atrás y hacia adelante que cubre la demo. */
@@ -22,8 +21,6 @@ export const FUTURE_DAYS = 28;
 export const NO_SHOW_BY_WEEKS_AGO = [0.06, 0.065, 0.075, 0.09, 0.11, 0.14, 0.17, 0.19];
 export const NO_SHOW_BASELINE = 0.19;
 
-const HIGH_DEMAND = new Set(["bilbao", "mapeo-lunares", "bourdichon"]);
-const PROCEDURE_HEAVY = new Set(["bourdichon", "mapeo-lunares"]);
 
 const CHANNEL_MIX: (readonly [Channel, number])[] = [
   ["whatsapp", 46], ["web", 36], ["reception", 13], ["instagram", 5],
@@ -47,6 +44,10 @@ export type GeneratedSchedule = {
 
 type GenerateInput = {
   professionals: Professional[];
+  /** Profesionales con agendas casi llenas. */
+  highDemand: Set<string>;
+  /** Especialidades que atienden solo a chicos. */
+  pediatric: Set<string>;
   patients: Patient[];
   today: string;
   nowTime: string;
@@ -77,7 +78,7 @@ function amountFor(professional: Professional, insuranceId: string, kind: Appoin
 
 /** Genera turnos realistas: ocupación, canales, horarios de reserva y estados. */
 export function generateAppointments(input: GenerateInput): GeneratedSchedule {
-  const { professionals, patients, today, nowTime, nowMs, random } = input;
+  const { professionals, patients, today, nowTime, nowMs, random, highDemand, pediatric: pediatricIds } = input;
   const kids = patients.filter((item) => item.age < 15);
   const adults = patients.filter((item) => item.age >= 18);
   const everyone = patients.filter((item) => item.age >= 15);
@@ -87,13 +88,13 @@ export function generateAppointments(input: GenerateInput): GeneratedSchedule {
   for (const professional of professionals) {
     if (professional.bookingMode === "walk-in") continue;
 
-    const pediatric = professional.specialtyIds.some((id) => PEDIATRIC_SPECIALTIES.has(id));
+    const pediatric = professional.specialtyIds.some((id) => pediatricIds.has(id));
     const adultOnly = professional.rules.some((rule) => rule.kind === "min-age");
     const pool = pediatric ? kids : adultOnly ? adults : everyone;
     const panelSize = Math.min(pool.length, random.int(50, 110));
     const panel = Array.from({ length: panelSize }, () => random.pick(pool));
     const seen = new Set<string>();
-    const baseOccupancy = HIGH_DEMAND.has(professional.id) ? 0.94 : 0.58 + random.next() * 0.3;
+    const baseOccupancy = highDemand.has(professional.id) ? 0.94 : 0.58 + random.next() * 0.3;
     const walkInDays = new Set(
       professional.rules.flatMap((rule) => (rule.kind === "walk-in-weekday" ? [rule.weekday] : [])),
     );
@@ -105,7 +106,7 @@ export function generateAppointments(input: GenerateInput): GeneratedSchedule {
       if (slots.length === 0) continue;
 
       const ahead = daysBetween(today, date);
-      const decay = ahead <= 0 ? 1 : Math.max(HIGH_DEMAND.has(professional.id) ? 0.35 : 0.12, 1 - ahead / (HIGH_DEMAND.has(professional.id) ? 34 : 24));
+      const decay = ahead <= 0 ? 1 : Math.max(highDemand.has(professional.id) ? 0.35 : 0.12, 1 - ahead / (highDemand.has(professional.id) ? 34 : 24));
       const occupancy = baseOccupancy * decay;
       const weeksAgo = Math.min(7, Math.floor(-Math.min(ahead, 0) / 7));
       const noShowRate = NO_SHOW_BY_WEEKS_AGO[weeksAgo];
@@ -120,7 +121,7 @@ export function generateAppointments(input: GenerateInput): GeneratedSchedule {
           ? patient.insuranceId
           : "particular";
         const kind: AppointmentKind =
-          PROCEDURE_HEAVY.has(professional.id) && random.chance(0.45)
+          professional.specialtyIds.includes("mapeo") && random.chance(0.45)
             ? "procedure"
             : firstTime
               ? "first-visit"
@@ -173,7 +174,6 @@ export function generateAppointments(input: GenerateInput): GeneratedSchedule {
           createdAt,
           bookedAfterHours,
           reminder,
-          fromWaitlist: ahead >= 0 && HIGH_DEMAND.has(professional.id) && random.chance(0.06) ? true : undefined,
         });
       }
     }

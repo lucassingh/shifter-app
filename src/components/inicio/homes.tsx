@@ -3,10 +3,10 @@ import {
   CalendarClock,
   CalendarPlus,
   ChevronRight,
+  DoorOpen,
   Gauge,
-  Hourglass,
-  MessageCircle,
   Moon,
+  Palette,
   Stethoscope,
   UserPlus,
   UserRoundX,
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api/server";
 import type { AppointmentView } from "@/lib/api/types";
-import { addDays, businessNowTime, capitalize, formatCompactCurrency, formatDuration, formatRelativeDay } from "@/lib/dates";
+import { addDays, businessNowTime, capitalize, formatCompactCurrency, formatRelativeDay } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
 import type { Role, SessionUser } from "@/lib/session/users";
 import { DailyChannelsChart, Stat } from "./pieces";
@@ -30,18 +30,58 @@ const points = (value: number) => `${value > 0 ? "+" : "−"}${Math.abs(Math.rou
 
 /* ---------------------------------------------------------------- Dirección */
 
+const PASOS = [
+  { icon: Palette, titulo: "Tu marca", texto: "Color, logo y favicon: el panel, el ingreso y la pestaña con tu identidad.", href: "/dashboard/apariencia", accion: "Cargar apariencia" },
+  { icon: DoorOpen, titulo: "Consultorios", texto: "Dónde atiende cada profesional. El paciente lo ve en su turno.", href: "/dashboard/consultorios", accion: "Sumar consultorios" },
+  { icon: Stethoscope, titulo: "Profesionales", texto: "Agenda, coberturas y reglas. Con el primero, ya se pueden dar turnos.", href: "/dashboard/profesionales/nuevo", accion: "Dar de alta un profesional" },
+];
+
+function PrimerosPasos() {
+  return (
+    <section aria-labelledby="primeros-pasos" className="space-y-4">
+      <div>
+        <h2 id="primeros-pasos" className="font-semibold tracking-tight">Primeros pasos</h2>
+        <p className="text-sm text-muted-foreground">Tres cosas y el centro queda listo para dar turnos.</p>
+      </div>
+      <ol className="grid gap-4 md:grid-cols-3">
+        {PASOS.map(({ icon: Icon, titulo, texto, href, accion }, index) => (
+          <li key={href}>
+            <Card className="flex h-full flex-col p-5">
+              <div className="flex items-center justify-between">
+                <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Icon aria-hidden className="size-5" />
+                </span>
+                <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
+              </div>
+              <p className="mt-4 font-semibold">{titulo}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{texto}</p>
+              <Button variant={index === 2 ? "primary" : "outline"} size="sm" className="mt-5 w-full" asChild>
+                <Link href={href}>{accion}</Link>
+              </Button>
+            </Card>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export async function AdminHome({ today }: { today: string }) {
-  const [overview, report, upcoming, conversations] = await Promise.all([
+  const [overview, report, upcoming, professionals] = await Promise.all([
     api.overview(),
     api.reports(30),
     api.appointments.list({ date: today, pageSize: 100 }),
-    api.conversations.list(),
+    api.professionals.list(),
   ]);
   const nowTime = businessNowTime();
   const next = upcoming.data
     .filter((item) => item.time >= nowTime && ["pending", "confirmed", "checked-in"].includes(item.status))
     .slice(0, 7);
-  const needsHuman = conversations.filter((item) => item.status === "needs-human");
+  const waiting = upcoming.data.filter((item) => item.status === "checked-in");
+  const online = professionals.filter((item) => item.bookingMode === "online").length;
+
+  // Centro recién dado de alta: todavía no hay a quién darle turnos.
+  if (professionals.length === 0) return <PrimerosPasos />;
 
   return (
     <>
@@ -67,9 +107,6 @@ export async function AdminHome({ today }: { today: string }) {
               <CardTitle>Turnos por día y canal</CardTitle>
               <CardDescription>Últimos 30 días. WhatsApp y web ya son la mayoría de las reservas.</CardDescription>
             </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard/reportes">Ver reportes</Link>
-            </Button>
           </CardHeader>
           <CardContent>
             <DailyChannelsChart data={report.daily} />
@@ -80,34 +117,35 @@ export async function AdminHome({ today }: { today: string }) {
           <Card className="p-5">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <MessageCircle aria-hidden className="size-5" />
+                <DoorOpen aria-hidden className="size-5" />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-semibold">WhatsApp del centro</p>
+                <p className="font-semibold">Sala de espera</p>
                 <p className="text-sm text-muted-foreground">
-                  El asistente responde en {formatDuration(overview.medianFirstResponseSeconds)}.{" "}
-                  {needsHuman.length > 0 ? `${needsHuman.length} conversación necesita a alguien de recepción.` : "Nada pendiente."}
+                  {waiting.length === 0
+                    ? "No hay nadie esperando ahora."
+                    : `${waiting.length} ${waiting.length === 1 ? "paciente llegó y espera" : "pacientes llegaron y esperan"}. El profesional avisa cuándo pasan.`}
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-              <Link href="/dashboard/whatsapp">Abrir bandeja</Link>
+              <Link href="/dashboard/agenda">Abrir la agenda</Link>
             </Button>
           </Card>
           <Card className="p-5">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/25 text-foreground">
-                <Hourglass aria-hidden className="size-5" />
+                <Stethoscope aria-hidden className="size-5" />
               </span>
               <div className="space-y-1">
-                <p className="font-semibold">Lista de espera</p>
+                <p className="font-semibold">Profesionales</p>
                 <p className="text-sm text-muted-foreground">
-                  {overview.waitlistWaiting} pacientes esperan un lugar. Cuando alguien cancela, se les ofrece solo.
+                  {online} con agenda online. Dar de alta uno nuevo lleva un minuto y ya puede recibir turnos.
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-              <Link href="/dashboard/lista-de-espera">Ver lista</Link>
+              <Link href="/dashboard/profesionales/nuevo">Dar de alta un profesional</Link>
             </Button>
           </Card>
         </div>
@@ -175,7 +213,10 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
   ]);
   const active = upcoming.data.filter((item) => ["pending", "confirmed"].includes(item.status));
   const [next, ...rest] = active;
-  const featured = professionals.filter((item) => ["bilbao", "bourdichon", "mapeo-lunares"].includes(item.id));
+  // Mis profesionales: con quienes ya se atendió o tiene turno; si no hay, los de más demanda.
+  const mine = new Set([...upcoming.data, ...past.data].map((item) => item.professionalId));
+  const seen = professionals.filter((item) => mine.has(item.id));
+  const featured = (seen.length ? seen : professionals.toSorted((a, b) => b.occupancy - a.occupancy)).slice(0, 4);
 
   return (
     <>
@@ -214,8 +255,10 @@ export async function PatientHome({ user, today }: { user: SessionUser; today: s
           <UpcomingList title="Turnos anteriores" items={past.data} role="patient" today={today} emptyText="Todavía no tenés turnos anteriores." showProfessional />
         </div>
         <Card className="p-5">
-          <p className="font-semibold">Dermatología y estética</p>
-          <p className="mt-1 text-sm text-muted-foreground">Reservá directo con el equipo de Bilbao + Bourdichon.</p>
+          <p className="font-semibold">{seen.length ? "Mis profesionales" : "Para empezar"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {seen.length ? "Volvé a reservar con quienes ya te atendieron." : "Los profesionales más elegidos del centro."}
+          </p>
           <ul className="mt-4 space-y-2">
             {featured.map((item) => (
               <li key={item.id}>

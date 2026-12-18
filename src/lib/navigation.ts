@@ -61,8 +61,9 @@ function findParentRoute(pathname: string): RouteMatch | undefined {
   return undefined;
 }
 
-export function getBreadcrumbs(pathname: string, role?: Role): Crumb[] {
-  const root: Crumb = { label: siteConfig.name, href: DASHBOARD_HOME };
+/** `rootLabel`: la marca del panel (el centro con apariencia propia, o Nodo Salud). */
+export function getBreadcrumbs(pathname: string, role?: Role, rootLabel = siteConfig.name): Crumb[] {
+  const root: Crumb = { label: rootLabel, href: DASHBOARD_HOME };
   const match = findRoute(pathname);
   const trail = (route: RouteMatch) => [
     ...(route.group ? [{ label: route.group.title }] : []),
@@ -72,7 +73,10 @@ export function getBreadcrumbs(pathname: string, role?: Role): Crumb[] {
   if (match) return [root, ...trail(match)];
 
   const parent = findParentRoute(pathname);
-  if (parent) return [root, ...trail(parent), { label: "Ficha" }];
+  if (parent) {
+    const last = pathname.split("/").at(-1);
+    return [root, ...trail(parent), { label: last === "nuevo" ? "Nuevo" : last === "editar" ? "Editar" : "Ficha" }];
+  }
 
   return [root, { label: "Página no encontrada" }];
 }

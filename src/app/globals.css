@@ -21,8 +21,6 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-brand-tile: var(--brand-tile);
-  --color-brand-mark: var(--brand-mark);
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);

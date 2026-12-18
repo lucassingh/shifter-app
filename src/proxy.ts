@@ -3,9 +3,9 @@ import { DASHBOARD_HOME } from "@/config/site";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session/token";
 
 /**
- * Chequeo optimista de sesión: el panel exige una cookie firmada válida y el
- * login lleva directo al panel si ya hay sesión. La landing y la reserva del
- * paciente son públicas.
+ * Chequeo optimista de sesión: el panel exige una cookie firmada válida. El
+ * login queda abierto aunque haya sesión, para entrar con otro perfil en la
+ * demo. Las landings y los portales de los centros son públicos.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -17,13 +17,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  if (pathname === "/login" && session) {
-    return NextResponse.redirect(new URL(DASHBOARD_HOME, request.url));
-  }
-
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard", "/dashboard/:path*", "/login"],
+  matcher: ["/dashboard", "/dashboard/:path*"],
 };

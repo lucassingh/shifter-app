@@ -1,82 +1,163 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActivityPoint, ApiErrorBody, Notification, Paginated, RecordItem } from "@/lib/api/types";
-import { resetDb } from "./db";
-import { handleMockRequest, MOCK_API_PREFIX } from "./router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type {
+  AppointmentView,
+  CentroPlataforma,
+  Notification,
+  Paginated,
+  PatientSummary,
+  ProfessionalSummary,
+} from "@/lib/api/types";
+import { callAs, COMO, postAs } from "@/test/mock-api";
+import { getDb, resetDb } from "./db";
 
-async function call<T>(path: string, init?: RequestInit) {
-  const response = await handleMockRequest(
-    new Request(`http://test.local${MOCK_API_PREFIX}${path}`, init),
-  );
-  return { status: response.status, body: (await response.json()) as T };
-}
+/**
+ * Aislamiento entre centros: lo crucial del producto. Cada pedido se resuelve
+ * con la sesión de la cookie; ningún rol lee ni escribe datos de otro centro.
+ */
 
 beforeEach(() => {
   resetDb();
 });
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
-describe("GET /records", () => {
-  it("pagina y ordena del más reciente al más viejo", async () => {
-    const { body } = await call<Paginated<RecordItem>>("/records?page=1&pageSize=5");
-
-    expect(body.data).toHaveLength(5);
-    expect(body).toMatchObject({ page: 1, pageSize: 5, total: 12, totalPages: 3 });
-    const dates = body.data.map((record) => record.updatedAt);
-    expect(dates).toEqual(dates.toSorted().reverse());
+describe("sesión", () => {
+  it("sin sesión responde 401", async () => {
+    expect((await callAs(null, "/professionals")).status).toBe(401);
+    expect((await callAs(null, "/plataforma/centros")).status).toBe(401);
   });
 
-  it("busca sin distinguir acentos ni mayúsculas", async () => {
-    const { body } = await call<Paginated<RecordItem>>("/records?q=SOFIA");
-    expect(body.data.map((record) => record.owner)).toEqual(["Sofía Herrera"]);
-  });
-
-  it("filtra por estado y ajusta una página fuera de rango", async () => {
-    const { body } = await call<Paginated<RecordItem>>("/records?status=done&page=99");
-    expect(body.data.every((record) => record.status === "done")).toBe(true);
-    expect(body.page).toBe(body.totalPages);
-  });
-
-  it("responde 404 para un registro inexistente", async () => {
-    const { status, body } = await call<ApiErrorBody>("/records/9999");
-    expect(status).toBe(404);
-    expect(body.error.message).toMatch(/9999/);
+  it("una cookie adulterada no vale", async () => {
+    const { status } = await callAs(null, "/professionals", { headers: { Cookie: "ns_session=eyJzdWIiOiJ1LWx1Y2FzIn0.firma" } });
+    expect(status).toBe(401);
   });
 });
 
-describe("GET /dashboard/activity", () => {
-  it("devuelve la cantidad de días pedida y termina hoy", async () => {
-    const { body } = await call<ActivityPoint[]>("/dashboard/activity?days=7");
-    expect(body).toHaveLength(7);
-    expect(body.at(-1)?.date).toBe(new Date().toISOString().slice(0, 10));
-  });
-});
+describe("aislamiento entre centros", () => {
+  it("cada secretaría ve solo los profesionales de su centro", async () => {
+    const recta = await callAs<ProfessionalSummary[]>(COMO.rectaSecretaria, "/professionals");
+    const demo = await callAs<ProfessionalSummary[]>(COMO.demoSecretaria, "/professionals");
+    const rectaIds = new Set(recta.body.map((item) => item.id));
 
-describe("notificaciones", () => {
-  it("POST /notifications/read-all marca todo como leído", async () => {
-    const { body } = await call<{ updated: number }>("/notifications/read-all", {
-      method: "POST",
+    expect(rectaIds.has("bilbao")).toBe(true);
+    expect(rectaIds.has("herrera")).toBe(false);
+    expect(demo.body.map((item) => item.id)).toContain("herrera");
+    expect(demo.body.some((item) => rectaIds.has(item.id))).toBe(false);
+  });
+
+  it("los pacientes y turnos de un centro no aparecen en otro", async () => {
+    const recta = await callAs<Paginated<PatientSummary>>(COMO.rectaSecretaria, "/patients?q=ledesma");
+    const demo = await callAs<Paginated<PatientSummary>>(COMO.demoSecretaria, "/patients?q=ledesma");
+    expect(recta.body.data.some((item) => item.dni === "40123456")).toBe(true);
+    expect(demo.body.data.some((item) => item.dni === "40123456")).toBe(false);
+
+    const turnos = await callAs<Paginated<AppointmentView>>(COMO.demoSecretaria, "/appointments?q=francisco&pageSize=100");
+    expect(turnos.body.data.some((item) => item.patientDni === "40123456")).toBe(false);
+  });
+
+  it("no se puede leer ni modificar un turno de otro centro por su id", async () => {
+    // Los ids son por centro: se elige uno que solo existe en la Recta.
+    const propios = new Set(getDb("demo").appointments.map((item) => item.id));
+    const ajeno = getDb("recta").appointments.find((item) => !propios.has(item.id) && (item.status === "confirmed" || item.status === "pending"))!;
+    expect(ajeno).toBeDefined();
+    const leer = await callAs(COMO.demoSecretaria, `/appointments/${ajeno.id}`);
+    expect([403, 404]).toContain(leer.status);
+
+    const cancelar = await postAs(COMO.demoSecretaria, `/appointments/${ajeno.id}`, { status: "cancelled" }, "PATCH");
+    expect([403, 404]).toContain(cancelar.status);
+    expect(getDb("recta").appointments.find((item) => item.id === ajeno.id)?.status).toBe(ajeno.status);
+  });
+
+  it("no se puede reservar con un profesional de otro centro", async () => {
+    const { status } = await postAs(COMO.demoSecretaria, "/appointments", {
+      professionalId: "bilbao",
+      date: getDb("demo").today,
+      time: "10:00",
+      insuranceId: "particular",
+      channel: "reception",
+      patientId: getDb("demo").patients[0].id,
     });
-    expect(body.updated).toBe(3);
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect(getDb("recta").appointments.some((item) => item.patientId === getDb("demo").patients[0].id)).toBe(false);
+  });
 
-    const list = await call<Notification[]>("/notifications");
-    expect(list.body.every((item) => item.read)).toBe(true);
+  it("un centro suspendido no entra", async () => {
+    expect((await callAs(COMO.surSecretaria, "/professionals")).status).toBe(401);
   });
 });
 
-describe("errores", () => {
-  it("responde 404 en rutas o métodos desconocidos", async () => {
-    expect((await call("/no-existe")).status).toBe(404);
-    expect((await call("/records", { method: "DELETE" })).status).toBe(404);
+describe("roles dentro de un centro", () => {
+  it("el profesional ve solo sus turnos", async () => {
+    const { body } = await callAs<Paginated<AppointmentView>>(COMO.bilbao, "/appointments?pageSize=200");
+    expect(body.data.length).toBeGreaterThan(0);
+    expect(body.data.every((item) => item.professionalId === "bilbao")).toBe(true);
   });
 
-  it("simula fallas con MOCK_API_FAILURE_RATE", async () => {
-    vi.stubEnv("MOCK_API_FAILURE_RATE", "1");
-    const { status, body } = await call<ApiErrorBody>("/dashboard/stats");
-    expect(status).toBe(503);
-    expect(body.error.status).toBe(503);
+  it("el profesional no ve las notificaciones de otros profesionales", async () => {
+    const mias = await callAs<Notification[]>(COMO.bilbao, "/notifications");
+    expect(mias.status).toBe(200);
+    for (const item of mias.body) expect(item).not.toHaveProperty("professionalId");
+  });
+
+  it("el paciente ve solo sus turnos y no puede listar pacientes", async () => {
+    const turnos = await callAs<Paginated<AppointmentView>>(COMO.francisco, "/appointments?pageSize=100");
+    expect(turnos.body.data.length).toBeGreaterThan(0);
+    expect(turnos.body.data.every((item) => item.patientId === "p-francisco")).toBe(true);
+    expect((await callAs(COMO.francisco, "/patients")).status).toBe(403);
+  });
+
+  it("solo la secretaría ve los reportes y cambia la apariencia", async () => {
+    expect((await callAs(COMO.bilbao, "/reports?days=30")).status).toBe(403);
+    expect((await postAs(COMO.bilbao, "/centro/apariencia", { color: "#123456" }, "PATCH")).status).toBe(403);
+    expect((await callAs(COMO.rectaSecretaria, "/reports?days=30")).status).toBe(200);
+  });
+});
+
+describe("superadmin", () => {
+  it("administra los centros pero no entra a sus datos (Ley 25.326)", async () => {
+    expect((await callAs(COMO.lucas, "/professionals")).status).toBe(403);
+    expect((await callAs(COMO.lucas, "/patients")).status).toBe(403);
+    expect((await callAs(COMO.lucas, "/appointments")).status).toBe(403);
+
+    const centros = await callAs<CentroPlataforma[]>(COMO.lucas, "/plataforma/centros");
+    expect(centros.status).toBe(200);
+    expect(centros.body.map((item) => item.id).sort()).toEqual(["demo", "demo-sur", "recta"]);
+    const json = JSON.stringify(centros.body).toLowerCase();
+    expect(json).not.toContain("ledesma");
+    expect(json).not.toContain("40123456");
+  });
+
+  it("nadie más administra la plataforma", async () => {
+    expect((await callAs(COMO.rectaSecretaria, "/plataforma/centros")).status).toBe(403);
+    expect((await callAs(COMO.francisco, "/plataforma/resumen")).status).toBe(403);
+  });
+
+  it("suspender un centro corta el acceso de su gente al instante", async () => {
+    expect((await callAs(COMO.demoSecretaria, "/professionals")).status).toBe(200);
+    expect((await postAs(COMO.lucas, "/plataforma/centros/demo", { estado: "suspendido" }, "PATCH")).status).toBe(200);
+    expect((await callAs(COMO.demoSecretaria, "/professionals")).status).toBe(401);
+    expect((await callAs(COMO.camila, "/appointments")).status).toBe(401);
+  });
+
+  it("no deja usar una URL reservada ni la de otro centro", async () => {
+    expect((await postAs(COMO.lucas, "/plataforma/centros/demo", { slug: "dashboard" }, "PATCH")).status).toBe(422);
+    expect((await postAs(COMO.lucas, "/plataforma/centros/demo", { slug: "nodo-recta" }, "PATCH")).status).toBe(422);
+  });
+
+  it("da de alta un centro nuevo, vacío y con la cuenta de su secretaría", async () => {
+    const { status, body } = await postAs<CentroPlataforma & { accesoSecretaria: string }>(COMO.lucas, "/plataforma/centros", {
+      nombre: "Consultorios del Parque",
+      slug: "del-parque",
+      ciudad: "Córdoba",
+      apariencia: { color: "#7a1f5c" },
+    });
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ slug: "del-parque", publicado: false, estado: "activo", licencias: 0 });
+    expect(body.accesoSecretaria).toBe("secretaria@delparque.test");
+    expect(getDb(body.id).patients).toHaveLength(0);
+  });
+
+  it("rechaza un color de marca sin contraste con texto blanco", async () => {
+    const { status } = await postAs(COMO.lucas, "/plataforma/centros", { nombre: "Centro Claro", slug: "centro-claro", ciudad: "Córdoba", apariencia: { color: "#ffe066" } });
+    expect(status).toBe(422);
   });
 });

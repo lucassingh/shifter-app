@@ -1,16 +1,33 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { BrandInfo } from "@/lib/brand";
+import type { Acceso } from "@/lib/session/accesos";
 import type { SessionUser } from "@/lib/session/users";
 
-const UserContext = createContext<SessionUser | null>(null);
+type SessionContext = {
+  user: SessionUser;
+  brand: BrandInfo;
+  /** Accesos rápidos de la demo para "Ver como". */
+  accesos: Acceso[];
+};
 
-/** Comparte el usuario de la sesión con los componentes de cliente del layout. */
-export function UserProvider({ user, children }: { user: SessionUser; children: React.ReactNode }) {
-  return <UserContext.Provider value={user}>{children}</UserContext.Provider>;
+const UserContext = createContext<SessionContext | null>(null);
+
+/** Comparte la sesión (usuario y marca) con los componentes de cliente del panel. */
+export function UserProvider({ value, children }: { value: SessionContext; children: React.ReactNode }) {
+  return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 }
 
 /** Usuario actual, o null fuera del panel (por ejemplo, en el login). */
 export function useCurrentUser() {
-  return useContext(UserContext);
+  return useContext(UserContext)?.user ?? null;
+}
+
+export function useBrand() {
+  return useContext(UserContext)?.brand ?? null;
+}
+
+export function useDemoAccess() {
+  return useContext(UserContext)?.accesos ?? [];
 }

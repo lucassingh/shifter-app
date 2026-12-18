@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /**
  * Lugar reservado para la landing del producto (Nodo Salud), que se arma en la
- * etapa 4 del plan (docs/plan-de-trabajo.md). La landing de Bilbao + Bourdichon
+ * etapa 4 del plan (docs/plan-de-trabajo.md). La landing anterior del turnero
  * se movió a su propio proyecto: turnero-workspace/landing-b-b.
  */
 export default function HomePage() {

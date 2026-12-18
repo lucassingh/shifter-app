@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, DoorOpen, Plus } from "lucide-react";
+import { BellRing, CalendarDays, ChevronLeft, ChevronRight, DoorOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { AppointmentSheet } from "@/components/turnos/appointment-sheet";
@@ -166,7 +166,14 @@ function AgendaColumn({
                       <span className="block truncate text-[13px] font-medium">{row.appointment.patientName}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{row.appointment.insuranceName}</span>
                     </span>
-                    <AppointmentStatusBadge status={row.appointment.status} className="shrink-0 px-1.5 text-[11px]" />
+                    {row.appointment.status === "checked-in" && row.appointment.calledAt ? (
+                      // El profesional avisó desde su agenda: recepción lo ve acá y lo hace pasar.
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-medium text-primary-foreground">
+                        <BellRing aria-hidden className="size-3" />Que pase
+                      </span>
+                    ) : (
+                      <AppointmentStatusBadge status={row.appointment.status} className="shrink-0 px-1.5 text-[11px]" />
+                    )}
                   </button>
                 </AppointmentSheet>
               ) : date >= today ? (

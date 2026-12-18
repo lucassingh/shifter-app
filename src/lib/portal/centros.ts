@@ -1,12 +1,17 @@
 import { centrosSeed } from "@/mocks/data/centros";
+import { getCentroBySlug, getCentros } from "@/mocks/db";
 import type { Area, CentroSeed, Cobertura, CoberturaTipo, MarcaCentro, Modalidad } from "@/mocks/data/centros";
 
 /**
  * Vista pública de un centro: lo que muestra su portal (/<slug>).
  *
  * Solo expone la oferta del centro (áreas, profesionales, servicios,
- * coberturas). Nunca pacientes ni turnos. En la etapa 3 esta función pasa a
- * leer del repositorio multitenant en lugar de la semilla.
+ * coberturas). Nunca pacientes ni turnos.
+ *
+ * La URL, si está publicado y si está suspendido salen del registro de la
+ * plataforma (lo que administra el superadmin); la oferta y el contenido del
+ * sitio, de la carga inicial del centro. Un centro sin sitio cargado (sin
+ * marca) no tiene portal, aunque esté publicado.
  */
 
 /** Rutas propias de la app que un centro no puede usar como slug. */
@@ -58,15 +63,25 @@ export function slugValido(slug: string) {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !SLUGS_RESERVADOS.has(slug);
 }
 
-/** Slugs de los portales publicados, para prerenderizarlos. */
+/** Slugs de los portales publicados, para prerenderizarlos. Un portal necesita la marca del centro. */
 export function slugsPublicados() {
-  return centrosSeed.filter((centro) => centro.publicado && slugValido(centro.slug)).map((centro) => centro.slug);
+  return getCentros()
+    .filter((centro) => centro.publicado && tienePortal(centro.id) && slugValido(centro.slug))
+    .map((centro) => centro.slug);
+}
+
+/** Si el centro tiene su sitio cargado (marca, bienvenida y oferta). */
+export function tienePortal(centroId: string) {
+  return Boolean(centrosSeed.find((item) => item.id === centroId)?.marca);
 }
 
 export function getPortalCentro(slug: string): PortalCentro | null {
   if (!slugValido(slug)) return null;
-  const centro = centrosSeed.find((item) => item.slug === slug && item.publicado);
-  if (!centro) return null;
+  const registro = getCentroBySlug(slug);
+  if (!registro?.publicado) return null;
+  const centro = centrosSeed.find((item) => item.id === registro.id);
+  if (!centro?.marca) return null;
+  const marca = centro.marca;
 
   const consultorios = porId(centro.consultorios);
   const coberturas = porId(centro.coberturas);
@@ -122,14 +137,14 @@ export function getPortalCentro(slug: string): PortalCentro | null {
 
   return {
     id: centro.id,
-    slug: centro.slug,
-    nombre: centro.nombre,
-    ciudad: centro.ciudad,
-    direccion: centro.direccion,
-    whatsapp: centro.whatsapp,
-    suspendido: centro.estado === "suspendido",
+    slug: registro.slug,
+    nombre: registro.nombre,
+    ciudad: registro.ciudad,
+    direccion: registro.direccion,
+    whatsapp: registro.whatsapp,
+    suspendido: registro.estado !== "activo",
     datosDeDemo: centro.datosDeDemo,
-    marca: centro.marca,
+    marca,
     bienvenida: centro.bienvenida,
     areas,
     cartilla,

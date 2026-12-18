@@ -1,14 +1,39 @@
-import type { ApiErrorBody } from "@/lib/api/types";
+import type { ApiErrorBody, Role } from "@/lib/api/types";
+import type { SessionUser } from "@/lib/session/users";
+import type { CentroRegistro, MockDb } from "./db";
 
 /** Piezas comunes de las rutas de la API simulada. */
 
-export type RouteContext = { url: URL; params: string[]; request: Request };
-
-export type Route = {
-  method: string;
-  pattern: RegExp;
-  handler: (context: RouteContext) => Response | Promise<Response>;
+export type BaseContext = {
+  url: URL;
+  params: string[];
+  request: Request;
+  /** Quién pide: sale de la cookie de sesión, nunca de parámetros. */
+  actor: SessionUser;
 };
+
+/** Contexto de una ruta de un centro: la base es la del centro de la sesión, y solo esa. */
+export type CentroContext = BaseContext & { db: MockDb; centro: CentroRegistro };
+
+type Handler<C> = (context: C) => Response | Promise<Response>;
+
+export type Route =
+  | {
+      method: string;
+      pattern: RegExp;
+      /** Datos de un centro. El superadmin no entra (no ve pacientes). */
+      scope: "centro";
+      /** Roles del centro que pueden usarla. Sin definir: todos los del centro. */
+      roles?: Role[];
+      handler: Handler<CentroContext>;
+    }
+  | {
+      method: string;
+      pattern: RegExp;
+      /** Administración de la plataforma: solo superadmin. */
+      scope: "plataforma";
+      handler: Handler<BaseContext>;
+    };
 
 export function errorResponse(status: number, message: string, extra?: Record<string, unknown>) {
   const body: ApiErrorBody & Record<string, unknown> = { error: { status, message }, ...extra };

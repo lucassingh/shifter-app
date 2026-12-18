@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { navigation, userNavigation, type NavLink } from "@/config/navigation";
+import { navigation, navigationFor, userNavigation, type NavLink } from "@/config/navigation";
+import type { Role } from "@/lib/api/types";
 import { DASHBOARD_HOME, siteConfig } from "@/config/site";
 import { findRoute, getBreadcrumbs, getRouteMetadata, isActivePath } from "./navigation";
 
@@ -24,9 +25,18 @@ describe("config/navigation", () => {
     expect(missing, "Creá estas pantallas o quitalas de la navegación").toEqual([]);
   });
 
-  it("no repite hrefs dentro del aside", () => {
-    const hrefs = items.flatMap((item) => (item.items ? item.items : [item])).map((l) => l.href);
+  it.each<Role>(["superadmin", "admin", "professional", "patient"])("no repite hrefs en el aside de %s", (role) => {
+    const hrefs = navigationFor(role)
+      .flatMap((section) => section.items)
+      .flatMap((item) => (item.items ? item.items : [item]))
+      .map((l) => l.href);
+    expect(hrefs.length).toBeGreaterThan(0);
     expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
+  it("el superadmin no tiene pantallas con datos de pacientes", () => {
+    const hrefs = navigationFor("superadmin").flatMap((section) => section.items).flatMap((item) => (item.items ? item.items : [item])).map((l) => l.href);
+    for (const href of ["/dashboard/pacientes", "/dashboard/turnos", "/dashboard/agenda"]) expect(hrefs).not.toContain(href);
   });
 });
 

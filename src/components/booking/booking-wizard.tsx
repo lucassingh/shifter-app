@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldHint, Select } from "@/components/ui/field";
 import { Input, Label } from "@/components/ui/input";
+import { useBrand } from "@/components/layout/user-provider";
 import { api } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/http";
 import type {
@@ -59,7 +60,6 @@ type Props = {
   doneHref: string;
 };
 
-const FEATURED = ["bilbao", "bourdichon", "mapeo-lunares"];
 
 /** Código fijo de la demo. En el sistema real es aleatorio, vence en minutos y llega por WhatsApp. */
 const DEMO_CODE = "4821";
@@ -184,7 +184,7 @@ export function BookingWizard({
     const list = term
       ? professionals.filter((item) => normalizeText(`${item.displayName} ${item.specialtyNames.join(" ")}`).includes(term))
       : professionals;
-    return [...list].sort((a, b) => Number(FEATURED.includes(b.id)) - Number(FEATURED.includes(a.id)));
+    return [...list].sort((a, b) => a.lastName.localeCompare(b.lastName, "es"));
   }, [professionals, query]);
 
   async function findPatient() {
@@ -304,11 +304,7 @@ export function BookingWizard({
                         <span className="block truncate text-sm font-medium">{item.displayName}</span>
                         <span className="block truncate text-xs text-muted-foreground">{item.specialtyNames.join(" · ")}</span>
                       </span>
-                      {item.bookingMode === "walk-in" ? (
-                        <Badge variant="neutral">Sin turno</Badge>
-                      ) : FEATURED.includes(item.id) ? (
-                        <Badge variant="accent">Dermatología y estética</Badge>
-                      ) : null}
+                      {item.bookingMode === "walk-in" && <Badge variant="neutral">Sin turno</Badge>}
                     </button>
                   </li>
                 ))}
@@ -687,6 +683,7 @@ function Success({
   onAnother: () => void;
 }) {
   const { appointment, notices, patientCreated } = result.data;
+  const centroName = useBrand()?.centroName;
   return (
     <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", duration: 0.45, bounce: 0.18 }}>
       <Card className="mx-auto max-w-xl space-y-6 p-6 text-center sm:p-8">
@@ -720,8 +717,8 @@ function Success({
         )}
         <p className="text-sm text-muted-foreground">
           {mode === "staff"
-            ? "El paciente recibe la confirmación por WhatsApp y un recordatorio 48 y 24 horas antes."
-            : "Te escribimos por WhatsApp para confirmar y te recordamos el turno 48 y 24 horas antes."}
+            ? "El paciente recibe la confirmación por WhatsApp."
+            : "Te escribimos por WhatsApp para confirmar el turno."}
         </p>
         <div className="flex flex-col justify-center gap-2 sm:flex-row">
           {mode === "staff" ? (
@@ -729,7 +726,7 @@ function Success({
               Enviar confirmación por WhatsApp
             </Button>
           ) : (
-            <Button variant="outline" onClick={() => downloadIcs(appointment)}>
+            <Button variant="outline" onClick={() => downloadIcs(appointment, centroName)}>
               <CalendarPlus aria-hidden />
               Agregar a mi calendario
             </Button>

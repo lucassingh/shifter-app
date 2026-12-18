@@ -1,6 +1,7 @@
-import { CalendarPlus, CalendarDays } from "lucide-react";
+import { Building2, CalendarDays, CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { AdminHome, PatientHome, ProfessionalHome } from "@/components/inicio/homes";
+import { PlataformaHome } from "@/components/inicio/plataforma-home";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { businessNowTime, businessToday, capitalize, formatLongDate } from "@/lib/dates";
@@ -29,6 +30,14 @@ export default async function HomePage() {
         title={`${greeting(businessNowTime())}, ${user.greetingName}`}
         description={ROLE_HOME_DESCRIPTION[user.role]}
         actions={
+          user.role === "superadmin" ? (
+            <Button asChild>
+              <Link href="/dashboard/alta-centro">
+                <Building2 />
+                Alta de centro
+              </Link>
+            </Button>
+          ) : (
           <>
             {user.role !== "patient" && (
               <Button variant="outline" asChild>
@@ -42,9 +51,11 @@ export default async function HomePage() {
               </Link>
             </Button>
           </>
+          )
         }
       />
       <PageBody>
+        {user.role === "superadmin" && <PlataformaHome />}
         {user.role === "admin" && <AdminHome today={today} />}
         {user.role === "professional" && <ProfessionalHome user={user} today={today} />}
         {user.role === "patient" && <PatientHome user={user} today={today} />}

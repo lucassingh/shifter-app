@@ -5,14 +5,16 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRouteMetadata } from "@/lib/navigation";
 import { getCurrentUser } from "@/lib/session/current";
+import type { Role } from "@/lib/session/users";
 
 export const metadata = getRouteMetadata("/dashboard/perfil");
 
-const PERMISSIONS = {
-  admin: ["Todo el centro: agenda, turnos, pacientes y reportes", "WhatsApp, recordatorios y lista de espera", "Configuración del centro"],
-  professional: ["Tu agenda y tus turnos", "Fichas de tus pacientes", "Dar sobreturnos en tu agenda"],
-  patient: ["Sacar, confirmar y cancelar tus turnos", "Ver la cartilla de profesionales", "Tus datos y tu historial"],
-} as const;
+const PERMISSIONS: Record<Role, string[]> = {
+  superadmin: ["Los centros de Nodo Salud: alta, fee, licencias y estado", "Las URL de los portales", "Métricas agregadas, sin datos de pacientes"],
+  admin: ["Todo tu centro: agenda, turnos, pacientes y profesionales", "Apariencia del centro: logo, colores y favicon", "Consultorios y obras sociales"],
+  professional: ["Tu agenda y tus turnos", "Fichas de tus pacientes", "Avisar que pase, marcar atendido o ausente"],
+  patient: ["Sacar, reprogramar y cancelar tus turnos", "Ver la cartilla de profesionales", "Tus datos y tu historial"],
+};
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();

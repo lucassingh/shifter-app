@@ -1,4 +1,4 @@
-import { CalendarPlus, CircleCheck, MessageCircle, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { CalendarPlus, CircleCheck, MessageCircle, MessageSquareWarning, Pencil, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
@@ -47,14 +47,24 @@ export default async function ProfessionalPage({ params }: PageProps<"/dashboard
         title={professional.displayName}
         description={`${professional.room} · ${professional.license === "—" ? "Servicio del centro" : `Matrícula ${professional.license}`} · Consulta particular ${formatCurrency(professional.privateFee)}`}
         actions={
-          professional.bookingMode === "online" ? (
-            <Button asChild>
-              <Link href={bookHref}>
-                <CalendarPlus />
-                {user.role === "patient" ? "Sacar turno" : "Dar turno"}
-              </Link>
-            </Button>
-          ) : undefined
+          <>
+            {user.role === "admin" && (
+              <Button variant="outline" asChild>
+                <Link href={`/dashboard/profesionales/${professional.id}/editar`}>
+                  <Pencil />
+                  Editar
+                </Link>
+              </Button>
+            )}
+            {professional.bookingMode === "online" && (
+              <Button asChild>
+                <Link href={bookHref}>
+                  <CalendarPlus />
+                  {user.role === "patient" ? "Sacar turno" : "Dar turno"}
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
       <PageBody>

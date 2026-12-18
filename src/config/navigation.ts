@@ -1,14 +1,16 @@
 import {
-  BellRing,
+  Blocks,
+  Building2,
   CalendarDays,
   CalendarPlus,
-  ChartColumn,
+  CirclePlus,
+  DoorOpen,
   FolderHeart,
+  Globe,
   HeartPulse,
-  Hourglass,
   LayoutGrid,
   ListChecks,
-  MessageCircle,
+  Palette,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -54,11 +56,53 @@ export type NavSection = {
   items: NavItem[];
 };
 
-const STAFF: Role[] = ["admin", "professional"];
 const allowed = (roles: Role[] | undefined, role: Role) => !roles || roles.includes(role);
+const CENTRO: Role[] = ["admin", "professional", "patient"];
+const STAFF: Role[] = ["admin", "professional"];
 const ADMIN: Role[] = ["admin"];
+const SUPERADMIN: Role[] = ["superadmin"];
 
+/**
+ * Qué ve cada rol:
+ * - Superadmin: la plataforma (centros, fee, licencias, URL). Nada de un centro por dentro.
+ * - Secretaría: todo su centro, su apariencia, consultorios y profesionales.
+ * - Profesional: su agenda, sus turnos y sus pacientes.
+ * - Paciente: sus turnos, sacar turno y la cartilla.
+ */
 export const navigation: NavSection[] = [
+  {
+    label: "Plataforma",
+    items: [
+      {
+        title: "Inicio",
+        href: "/dashboard",
+        icon: LayoutGrid,
+        roles: SUPERADMIN,
+        description: "Los centros de Nodo Salud de un vistazo.",
+      },
+      {
+        title: "Centros",
+        href: "/dashboard/centros",
+        icon: Building2,
+        roles: SUPERADMIN,
+        description: "Cuenta de cada centro: fee, licencias y estado.",
+      },
+      {
+        title: "Alta de centro",
+        href: "/dashboard/alta-centro",
+        icon: CirclePlus,
+        roles: SUPERADMIN,
+        description: "Un centro nuevo, con su apariencia, listo en minutos.",
+      },
+      {
+        title: "Portales y URL",
+        href: "/dashboard/portales",
+        icon: Globe,
+        roles: SUPERADMIN,
+        description: "La dirección pública de cada centro y si está publicada.",
+      },
+    ],
+  },
   {
     label: "Operación",
     items: [
@@ -66,6 +110,7 @@ export const navigation: NavSection[] = [
         title: "Inicio",
         href: "/dashboard",
         icon: LayoutGrid,
+        roles: CENTRO,
         description: "Cómo viene el centro hoy y en los últimos 30 días.",
       },
       {
@@ -80,6 +125,7 @@ export const navigation: NavSection[] = [
         title: "Turnos",
         href: "/dashboard/turnos",
         icon: ListChecks,
+        roles: CENTRO,
         titleByRole: { professional: "Mis turnos", patient: "Mis turnos" },
         description: "Buscá, confirmá, recibí y reprogramá turnos.",
       },
@@ -87,35 +133,9 @@ export const navigation: NavSection[] = [
         title: "Nuevo turno",
         href: "/dashboard/nuevo-turno",
         icon: CalendarPlus,
+        roles: CENTRO,
         titleByRole: { patient: "Sacar turno", professional: "Dar un turno" },
         description: "Un turno en menos de 30 segundos, con las reglas de cada profesional.",
-      },
-      {
-        title: "Lista de espera",
-        href: "/dashboard/lista-de-espera",
-        icon: Hourglass,
-        roles: ADMIN,
-        description: "Cada turno que se libera se ofrece solo a quien lo estaba esperando.",
-      },
-    ],
-  },
-  {
-    label: "Comunicación",
-    items: [
-      {
-        title: "WhatsApp",
-        href: "/dashboard/whatsapp",
-        icon: MessageCircle,
-        badge: "24/7",
-        roles: ADMIN,
-        description: "Un solo número para todo el centro: el asistente responde y da turnos.",
-      },
-      {
-        title: "Recordatorios",
-        href: "/dashboard/recordatorios",
-        icon: BellRing,
-        roles: ADMIN,
-        description: "Confirmaciones automáticas 48 y 24 horas antes de cada turno.",
       },
     ],
   },
@@ -125,11 +145,13 @@ export const navigation: NavSection[] = [
       {
         title: "Directorio",
         icon: FolderHeart,
+        roles: CENTRO,
         items: [
           {
             title: "Profesionales",
             href: "/dashboard/profesionales",
             icon: Stethoscope,
+            roles: ["admin", "patient"],
             titleByRole: { patient: "Cartilla" },
             description: "Horarios, coberturas y reglas de atención de cada profesional.",
           },
@@ -158,18 +180,32 @@ export const navigation: NavSection[] = [
         ],
       },
       {
-        title: "Reportes",
-        href: "/dashboard/reportes",
-        icon: ChartColumn,
+        title: "Consultorios",
+        href: "/dashboard/consultorios",
+        icon: DoorOpen,
         roles: ADMIN,
-        description: "Ocupación, ausentismo, canales y horarios de mayor demanda.",
+        description: "Los consultorios del centro y quién atiende en cada uno.",
+      },
+      {
+        title: "Apariencia",
+        href: "/dashboard/apariencia",
+        icon: Palette,
+        roles: ADMIN,
+        description: "Logo, colores y favicon del centro: así lo ven tu equipo y tus pacientes.",
+      },
+      {
+        title: "Módulos opcionales",
+        href: "/dashboard/modulos",
+        icon: Blocks,
+        roles: ADMIN,
+        description: "Lo que se puede sumar al centro cuando haga falta.",
       },
       {
         title: "Ajustes",
         href: "/dashboard/ajustes",
         icon: Settings,
         roles: STAFF,
-        description: "Apariencia y preferencias de la cuenta.",
+        description: "Preferencias de tu cuenta.",
       },
     ],
   },

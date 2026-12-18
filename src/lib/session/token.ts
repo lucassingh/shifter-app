@@ -8,30 +8,40 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * sistema real queda también en Postgres para poder revocarla (ver
  * docs/tecnica/tecnica.md, autenticación).
  */
-export const SESSION_COOKIE = "bb_session";
+export const SESSION_COOKIE = "ns_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12;
 
 /** En la demo hay un secreto por defecto; en producción AUTH_SECRET es obligatoria. */
 function secret() {
-  return process.env.AUTH_SECRET ?? "demo-only-secret-change-me-bilbao-bourdichon";
+  return process.env.AUTH_SECRET ?? "demo-only-secret-change-me-nodo-salud";
 }
 
-type SessionPayload = { sub: string; exp: number };
+/**
+ * sub: id del usuario (personal) o "paciente:<centro>:<id>".
+ * via: por dónde entró ("nodo" = /login, o el slug del centro): al cerrar
+ * sesión vuelve a esa pantalla de ingreso.
+ */
+export type SessionPayload = { sub: string; via: string; exp: number };
 
 const encode = (value: string) => Buffer.from(value).toString("base64url");
 const sign = (value: string) => createHmac("sha256", secret()).update(value).digest("base64url");
 
-export function createSessionToken(subject: string, now = Date.now()) {
+export function createSessionToken(subject: string, via = "nodo", now = Date.now()) {
   const payload: SessionPayload = {
     sub: subject,
+    via,
     exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS,
   };
   const body = encode(JSON.stringify(payload));
   return `${body}.${sign(body)}`;
 }
 
-/** Devuelve el usuario de la sesión o null si falta, está alterada o venció. */
-export function verifySessionToken(token: string | undefined, now = Date.now()) {
+/**
+ * Devuelve la sesión (sub y via) o null si falta, está alterada o venció.
+ * `now: null` no mira el vencimiento: solo para elegir la marca de la pestaña
+ * (metadata), nunca para dar acceso.
+ */
+export function verifySessionToken(token: string | undefined, now: number | null = Date.now()) {
   if (!token) return null;
   const [body, signature] = token.split(".");
   if (!body || !signature) return null;
@@ -42,8 +52,8 @@ export function verifySessionToken(token: string | undefined, now = Date.now()) 
 
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString()) as SessionPayload;
-    if (typeof payload.sub !== "string" || payload.exp * 1000 < now) return null;
-    return payload.sub;
+    if (typeof payload.sub !== "string" || (now !== null && payload.exp * 1000 < now)) return null;
+    return { sub: payload.sub, via: typeof payload.via === "string" ? payload.via : "nodo" };
   } catch {
     return null;
   }

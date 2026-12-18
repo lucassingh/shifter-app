@@ -2,9 +2,6 @@ import type {
   AppointmentKind,
   AppointmentStatus,
   Channel,
-  ConversationStatus,
-  ReminderStatus,
-  WaitlistStatus,
 } from "@/lib/api/types";
 
 /**
@@ -36,29 +33,6 @@ export const APPOINTMENT_KIND: Record<AppointmentKind, string> = {
   procedure: "Tratamiento",
 };
 
-export const CONVERSATION_STATUS: Record<ConversationStatus, { label: string; tone: BadgeTone }> = {
-  assistant: { label: "Asistente", tone: "accent" },
-  "needs-human": { label: "Necesita a alguien", tone: "warning" },
-  human: { label: "Recepción", tone: "primary" },
-  resolved: { label: "Resuelta", tone: "success" },
-};
-
-export const REMINDER_STATUS: Record<ReminderStatus, { label: string; tone: BadgeTone }> = {
-  scheduled: { label: "Programado", tone: "outline" },
-  sent: { label: "Enviado", tone: "neutral" },
-  read: { label: "Leído", tone: "primary" },
-  confirmed: { label: "Confirmó", tone: "success" },
-  cancelled: { label: "Canceló", tone: "danger" },
-  "no-answer": { label: "Sin respuesta", tone: "warning" },
-};
-
-export const WAITLIST_STATUS: Record<WaitlistStatus, { label: string; tone: BadgeTone }> = {
-  waiting: { label: "Esperando", tone: "warning" },
-  offered: { label: "Turno ofrecido", tone: "primary" },
-  booked: { label: "Reservó", tone: "success" },
-  expired: { label: "Venció", tone: "outline" },
-};
-
 /**
  * Paleta de las columnas de la agenda (índice `colorIndex` de cada
  * profesional). Son tonos suaves de fondo con texto `text-foreground`, así
@@ -71,6 +45,6 @@ export const AGENDA_COLORS = [
   "bg-[color-mix(in_oklab,var(--accent)_26%,transparent)] border-l-accent",
   "bg-[color-mix(in_oklab,var(--warning)_14%,transparent)] border-l-warning",
   "bg-[color-mix(in_oklab,var(--secondary)_7%,transparent)] border-l-secondary/50",
-  "bg-[color-mix(in_oklab,var(--brand-mark)_22%,transparent)] border-l-brand-mark",
+  "bg-[color-mix(in_oklab,var(--muted-foreground)_14%,transparent)] border-l-muted-foreground",
   "bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] border-l-foreground",
 ] as const;

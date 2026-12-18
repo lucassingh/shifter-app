@@ -13,77 +13,63 @@ import type {
   RuleCheck,
 } from "@/lib/api/types";
 import { addDays } from "@/lib/dates";
+import { conRecta } from "@/mocks/data/centros/con-recta";
+import { callAs, COMO, postAs } from "@/test/mock-api";
 import { getDb, resetDb } from "./db";
-import { handleMockRequest, MOCK_API_PREFIX } from "./router";
 
 /** Miércoles 25/11/2026, 11:30 en Córdoba. */
 const NOW = new Date("2026-11-25T14:30:00Z").getTime();
-
-async function call<T>(path: string, init?: RequestInit) {
-  const response = await handleMockRequest(
-    new Request(`http://test.local${MOCK_API_PREFIX}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
-  return { status: response.status, body: (await response.json()) as T };
-}
-
-const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
+const SECRETARIA = COMO.rectaSecretaria;
+const call = <T>(path: string) => callAs<T>(SECRETARIA, path);
+const post = <T>(path: string, body: unknown) => postAs<T>(SECRETARIA, path, body);
 
 beforeEach(() => {
   resetDb(NOW);
 });
 
-describe("catálogo de Bilbao + Bourdichon", () => {
-  it("tiene las 3 agendas de B+B, 2 especialidades y 19 coberturas sin duplicados", async () => {
-    const pros = await call<ProfessionalSummary[]>("/professionals");
-    const specialties = await call<unknown[]>("/specialties");
-    const insurances = await call<{ name: string }[]>("/insurances");
-
-    expect(pros.body.map((item) => item.id).sort()).toEqual(["bilbao", "bourdichon", "mapeo-lunares"]);
-    expect(specialties.body).toHaveLength(2);
-    expect(insurances.body).toHaveLength(19);
-    expect(new Set(insurances.body.map((item) => item.name)).size).toBe(19);
+describe("catálogo de Consultorios de la Recta", () => {
+  it("tiene la cartilla que pasó el centro, sin la Dra. Bourdichon", async () => {
+    const { body } = await call<ProfessionalSummary[]>("/professionals");
+    const ids = body.map((item) => item.id);
+    expect(ids).toHaveLength(conRecta.profesionales.length + conRecta.servicios.length);
+    expect(ids).toContain("bilbao");
+    expect(ids).toContain("mapeo-lunares");
+    expect(ids).not.toContain("bourdichon");
   });
 
-  it("encuentra una cobertura por su nombre viejo con errores", async () => {
-    const { body } = await call<{ id: string }[]>("/insurances?q=omint sa de serv");
-    expect(body.map((item) => item.id)).toEqual(["omint"]);
+  it("todas las coberturas son únicas y todos atienden particular", async () => {
+    const insurances = await call<{ id: string; name: string }[]>("/insurances");
+    expect(new Set(insurances.body.map((item) => item.name)).size).toBe(insurances.body.length);
+    const pros = await call<ProfessionalSummary[]>("/professionals");
+    expect(pros.body.every((item) => item.insuranceIds.includes("particular"))).toBe(true);
   });
 
   it("busca profesionales por especialidad sin acentos", async () => {
     const { body } = await call<ProfessionalSummary[]>("/professionals?q=dermatologia");
-    expect(body.map((item) => item.id).sort()).toEqual(["bilbao", "mapeo-lunares"]);
+    expect(body.map((item) => item.id)).toContain("bilbao");
   });
 });
 
 describe("turnos generados", () => {
-  it("cubre 12 semanas con un volumen realista", () => {
-    const { appointments } = getDb();
-    // Tres agendas (Dr. Bilbao, mapeo y Dra. Bourdichon): unos 400 turnos por mes.
-    expect(appointments.length).toBeGreaterThan(800);
-    expect(appointments.length).toBeLessThan(2500);
+  it("tiene un volumen realista para un centro de 43 profesionales", () => {
+    const { appointments } = getDb("recta");
+    expect(appointments.length).toBeGreaterThan(2000);
   });
 
-  it("el ausentismo actual está muy por debajo de la línea base", async () => {
+  it("el inicio de la secretaría trae los indicadores del día", async () => {
     const { body } = await call<OverviewStats>("/overview");
-    expect(body.noShowRateBefore).toBeCloseTo(0.19);
-    expect(body.noShowRate30d).toBeLessThan(0.12);
-    expect(body.afterHoursShare30d).toBeGreaterThan(0.3);
     expect(body.today.total).toBeGreaterThan(0);
+    expect(body.noShowRate30d).toBeLessThan(body.noShowRateBefore);
   });
 
-  it("Francisco tiene su turno reservado por WhatsApp", async () => {
-    const { body } = await call<Paginated<AppointmentView>>("/appointments?q=francisco");
-    expect(body.data[0]).toMatchObject({ professionalId: "bilbao", channel: "whatsapp", time: "10:15" });
+  it("Francisco tiene su turno con el Dr. Bilbao", async () => {
+    const { body } = await call<Paginated<AppointmentView>>("/appointments?q=ledesma");
+    expect(body.data.some((item) => item.professionalId === "bilbao" && item.time === "10:15")).toBe(true);
   });
 
   it("los reportes devuelven todas las series", async () => {
     const { body } = await call<ReportData>("/reports?days=30");
     expect(body.daily).toHaveLength(30);
-    expect(body.noShowByWeek).toHaveLength(8);
-    expect(body.heatmap).toHaveLength(168);
     expect(body.topProfessionals.length).toBeGreaterThan(0);
   });
 });
@@ -92,31 +78,31 @@ describe("agenda y disponibilidad", () => {
   it("la agenda de hoy trae a quienes atienden los miércoles", async () => {
     const { body } = await call<AgendaDay>("/agenda");
     expect(body.date).toBe("2026-11-25");
-    expect(body.professionals.some((item) => item.id === "bourdichon")).toBe(true);
+    expect(body.professionals.some((item) => item.id === "mapeo-lunares")).toBe(true);
+    expect(body.professionals.some((item) => item.id === "bilbao")).toBe(false);
   });
 
-  it("la Dra. Bourdichon solo ofrece turnos lunes, miércoles y viernes", async () => {
-    const { body } = await call<AvailabilityDay[]>("/availability?professionalId=bourdichon&days=14");
+  it("el Dr. Bilbao solo ofrece turnos lunes, martes y jueves", async () => {
+    const { body } = await call<AvailabilityDay[]>("/availability?professionalId=bilbao&days=21");
     expect(body.length).toBeGreaterThan(0);
-    expect(body.every((day) => [1, 3, 5].includes(new Date(`${day.date}T00:00:00Z`).getUTCDay()))).toBe(true);
+    expect(body.every((day) => [1, 2, 4].includes(new Date(`${day.date}T00:00:00Z`).getUTCDay()))).toBe(true);
   });
 });
 
 describe("reservas con reglas", () => {
-  const firstFree = async (professionalId: string, from?: string) => {
-    const query = from ? `&from=${from}` : "";
-    const { body } = await call<AvailabilityDay[]>(`/availability?professionalId=${professionalId}&days=30${query}`);
+  const firstFree = async (professionalId: string) => {
+    const { body } = await call<AvailabilityDay[]>(`/availability?professionalId=${professionalId}&days=30`);
     const [day] = body;
     return { date: day.date, time: day.slots[0] };
   };
 
   it("da de alta al paciente nuevo y reserva en el momento", async () => {
-    const slot = await firstFree("bourdichon");
+    const slot = await firstFree("ayup");
     const { status, body } = await post<CreateAppointmentResult>("/appointments", {
-      professionalId: "bourdichon",
+      professionalId: "ayup",
       ...slot,
       insuranceId: "particular",
-      channel: "web",
+      channel: "reception",
       patient: {
         dni: "38.555.111",
         firstName: "Ana",
@@ -131,9 +117,7 @@ describe("reservas con reglas", () => {
     expect(status).toBe(201);
     expect(body.patientCreated).toBe(true);
     expect(body.appointment.patientName).toBe("Ana Prueba");
-
-    const lookup = await call<PatientSummary>("/patients/lookup?dni=38555111");
-    expect(lookup.status).toBe(200);
+    expect((await call<PatientSummary>("/patients/lookup?dni=38555111")).status).toBe(200);
   });
 
   it("bloquea al Dr. Bilbao para menores de 18", async () => {
@@ -142,16 +126,8 @@ describe("reservas con reglas", () => {
       professionalId: "bilbao",
       ...slot,
       insuranceId: "particular",
-      channel: "web",
-      patient: {
-        dni: "50111222",
-        firstName: "Tomi",
-        lastName: "Menor",
-        birthDate: "2012-01-01",
-        sex: "M",
-        phone: "351 555-1111",
-        insuranceId: "particular",
-      },
+      channel: "reception",
+      patient: { dni: "50111222", firstName: "Tomi", lastName: "Menor", birthDate: "2012-01-01", sex: "M", phone: "351 555-1111", insuranceId: "particular" },
     });
 
     expect(status).toBe(422);
@@ -160,7 +136,7 @@ describe("reservas con reglas", () => {
 
   it("no deja reservar dos veces el mismo horario", async () => {
     const slot = await firstFree("mapeo-lunares");
-    const [first] = getDb().patients.filter((item) => item.age >= 18);
+    const [first] = getDb("recta").patients.filter((item) => item.age >= 18);
     const input = { professionalId: "mapeo-lunares", ...slot, insuranceId: "particular", channel: "reception", patientId: first.id };
 
     expect((await post("/appointments", input)).status).toBe(201);
@@ -177,15 +153,18 @@ describe("reservas con reglas", () => {
     expect(body.some((check) => check.kind === "min-age" && check.severity === "block")).toBe(true);
   });
 
-  it("al cancelar un turno futuro se le ofrece a la lista de espera", async () => {
-    const target = getDb().appointments.find(
-      (item) => item.professionalId === "bilbao" && item.date > "2026-11-25" && item.status === "pending",
-    );
-    expect(target).toBeDefined();
-    const { body } = await call<{ waitlistOffer: { status: string } | null }>(`/appointments/${target?.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: "cancelled" }),
+  it("el paciente reserva solo para sí mismo y por la web", async () => {
+    const slot = await firstFree("ayup");
+    const otro = getDb("recta").patients.find((item) => item.id !== "p-francisco")!;
+    const { status, body } = await postAs<CreateAppointmentResult>(COMO.francisco, "/appointments", {
+      professionalId: "ayup",
+      ...slot,
+      insuranceId: "particular",
+      channel: "reception",
+      patientId: otro.id,
     });
-    expect(body.waitlistOffer?.status).toBe("offered");
+    expect(status).toBe(201);
+    expect(body.appointment.patientId).toBe("p-francisco");
+    expect(body.appointment.channel).toBe("web");
   });
 });

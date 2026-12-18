@@ -1,11 +1,6 @@
 import { siteConfig } from "@/config/site";
-import type { DashboardStat, MetricFormat } from "@/lib/api/types";
 
 const { locale } = siteConfig;
-const MINUS = "−";
-
-/** Usa el signo menos tipográfico (−) en lugar del guion. */
-const withMinus = (value: string) => value.replace("-", MINUS);
 
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
   return new Intl.NumberFormat(locale, options).format(value);
@@ -20,19 +15,6 @@ export function formatPercent(value: number, options?: Intl.NumberFormatOptions)
   }).format(value);
 }
 
-export function formatMetric(value: number, format: MetricFormat) {
-  return format === "percent" ? formatPercent(value) : formatNumber(value);
-}
-
-/** Variación con signo: "+12,4 %", "−0,4 pp", "+18". */
-export function formatDelta({ value, unit }: NonNullable<DashboardStat["delta"]>) {
-  const signed = { signDisplay: "exceptZero", maximumFractionDigits: 1 } as const;
-  if (unit === "percent") return withMinus(formatPercent(value, signed));
-  if (unit === "points") return `${withMinus(formatNumber(value, signed))} pp`;
-  return withMinus(formatNumber(value, signed));
-}
-
-/** Fechas sin hora (YYYY-MM-DD): se formatean en UTC para no correrse un día. */
 export function formatDate(isoDate: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options }).format(
     new Date(isoDate),

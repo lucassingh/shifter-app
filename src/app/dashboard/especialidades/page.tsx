@@ -24,7 +24,7 @@ export default async function SpecialtiesPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Directorio" title="Especialidades" description={`${specialties.length} especialidades en Bilbao + Bourdichon. Tocá una para ver quién atiende.`} />
+      <PageHeader eyebrow="Directorio" title="Especialidades" description={`${specialties.length} especialidades en el centro. Tocá una para ver quién atiende.`} />
       <PageBody>
         {AREAS.map((area) => {
           const list = specialties.filter((item) => item.area === area.id);

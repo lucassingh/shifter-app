@@ -1,3 +1,4 @@
+import { agendaRecta } from "./recta-agenda";
 import type { Cobertura, CoberturaTipo, Consultorio, CentroSeed, ProfesionalCentro, ServicioCentro } from "./types";
 
 /**
@@ -223,6 +224,8 @@ export const conRecta: CentroSeed = {
   estado: "activo",
   publicado: true,
   datosDeDemo: true,
+  alta: "2026-12-18",
+  cuota: { estado: "al-dia", fecha: "2027-01-10" },
   marca: {
     color: "#0E7A63",
     deep: "#0A4C3F",
@@ -233,6 +236,7 @@ export const conRecta: CentroSeed = {
     logoReverso: "/centros/recta/logo-reverso.svg",
     isotipo: "/centros/recta/isotipo.svg",
     favicon: "/centros/recta/favicon.svg",
+    colorOscuro: "#5DDBB9",
     portada: {
       src: "/centros/recta/fotos/pasillo-clinica.jpg",
       alt: "Sala de espera luminosa, con plantas y sillones verdes (foto ilustrativa)",
@@ -265,4 +269,5 @@ export const conRecta: CentroSeed = {
   profesionales,
   servicios,
   coberturas,
+  agenda: agendaRecta,
 };

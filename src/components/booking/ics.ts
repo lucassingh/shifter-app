@@ -13,26 +13,26 @@ export function longDate(date: string) {
 const stamp = (date: string, time: string) => `${date.replaceAll("-", "")}T${time.replace(":", "")}00`;
 
 /** Evento de calendario (.ics) del turno, en hora de Córdoba. */
-export function buildIcs(appointment: AppointmentView) {
+export function buildIcs(appointment: AppointmentView, centro?: string | null) {
   const end = fromMinutes(toMinutes(appointment.time) + appointment.durationMinutes);
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Bilbao + Bourdichon//Turnos//ES",
+    "PRODID:-//Nodo Salud//Turnos//ES",
     "BEGIN:VEVENT",
-    `UID:${appointment.id}@bilbaobourdichon`,
+    `UID:${appointment.id}@nodosalud`,
     `DTSTART;TZID=America/Argentina/Cordoba:${stamp(appointment.date, appointment.time)}`,
     `DTEND;TZID=America/Argentina/Cordoba:${stamp(appointment.date, end)}`,
     `SUMMARY:Turno con ${appointment.professionalName}`,
     `DESCRIPTION:${appointment.specialtyName} · ${appointment.insuranceName}`,
-    "LOCATION:Consultorios de la Recta · Córdoba",
+    ...(centro ? [`LOCATION:${centro}`] : []),
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
 }
 
-export function downloadIcs(appointment: AppointmentView) {
-  const blob = new Blob([buildIcs(appointment)], { type: "text/calendar;charset=utf-8" });
+export function downloadIcs(appointment: AppointmentView, centro?: string | null) {
+  const blob = new Blob([buildIcs(appointment, centro)], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
