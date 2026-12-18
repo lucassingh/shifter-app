@@ -22,5 +22,5 @@ export const siteConfig = {
   defaultTheme: "light" as ThemePreference,
 };
 
-/** Raíz del panel. La landing vive en "/" y la reserva del paciente en "/reservar". */
+/** Raíz del panel. "/" queda reservada para la landing de Nodo Salud (etapa 4 del plan). */
 export const DASHBOARD_HOME = "/dashboard";
