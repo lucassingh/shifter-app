@@ -49,6 +49,31 @@
 
   --font-sans: var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-brand-mono), ui-monospace, monospace;
+  --font-display: var(--font-brand-display), var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Color de marca del centro en su portal: lo define el layout de /[centro]. */
+  --color-centro: var(--centro);
+  --color-centro-deep: var(--centro-deep);
+  --color-centro-ink: var(--centro-ink);
+  --color-centro-accent: var(--centro-accent);
+  --color-centro-tint: var(--centro-tint);
+}
+
+/* Nodo Salud: colores fijos de la marca (manual, 03-color). No cambian con el tema. */
+@theme {
+  --color-ns-blue: #1f4fd6;
+  --color-ns-blue-deep: #163a9e;
+  --color-ns-blue-light: #7fa6ff;
+  --color-ns-ice: #e8effe;
+  --color-ns-ink: #0b1a3a;
+  --color-ns-cyan: #22b3e6;
+  --color-ns-cyan-light: #6fd0f5;
+  --color-ns-night: #070f22;
+  --color-carbon: #141619;
+  --color-carbon-800: #1d2024;
+  --color-carbon-line: #2a2e34;
+  --color-carbon-text: #e9ebef;
+  --color-carbon-muted: #a2a8b4;
 }
 
 @theme {

@@ -5,10 +5,11 @@ import type { ThemePreference } from "@/lib/preferences";
  * hay que tocar para adaptar el dashboard a un cliente nuevo.
  */
 export const siteConfig = {
-  name: "Bilbao + Bourdichon",
-  tagline: "Gestión de turnos",
-  description:
-    "Turnos online, WhatsApp 24/7 y agenda unificada para Bilbao + Bourdichon.",
+  name: "Nodo Salud",
+  tagline: "Turnos para centros de salud",
+  description: "Turnos y gestión para centros de salud. Cada turno, en su lugar.",
+  /** Dominio público: resuelve las URL absolutas de las imágenes para redes (Open Graph). */
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://shifter-app.vercel.app",
   /** Sede donde atienden los profesionales. */
   location: "Consultorios de la Recta · Córdoba",
   /** El isotipo es el componente BrandMark (src/components/brand). */

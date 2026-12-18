@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Manrope } from "next/font/google";
 
 /**
  * Tipografías del producto. Para cambiarlas, reemplazá los imports por otra
@@ -13,5 +13,12 @@ export const fontSans = Geist({
 export const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-brand-mono",
+  display: "swap",
+});
+
+/** Títulos de Nodo Salud y de los portales de los centros (manual de marca, 02-tipografia). */
+export const fontDisplay = Manrope({
+  subsets: ["latin"],
+  variable: "--font-brand-display",
   display: "swap",
 });
