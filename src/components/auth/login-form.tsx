@@ -59,7 +59,16 @@ type Props = {
 export function LoginForm({ accesos, centro = "", remitente }: Props) {
   const router = useRouter();
   const go = useCallback((to: string) => router.push(to), [router]);
-  const next = useSearchParams().get("next") ?? "";
+  const params = useSearchParams();
+  const next = params.get("next") ?? "";
+  const cerrada = params.get("sesion") === "cerrada";
+
+  // Viene de "Cerrar sesión": se avisa una vez y se limpia la URL.
+  useEffect(() => {
+    if (!cerrada) return;
+    toast.success("Cerraste sesión", { id: "sesion-cerrada", description: "Te esperamos de vuelta." });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [cerrada]);
   const first = accesos.find((item) => item.tipo === "personal") ?? accesos[0];
   const [selected, setSelected] = useState(first?.id ?? "");
   const [mode, setMode] = useState<"personal" | "paciente">(first?.tipo ?? "personal");

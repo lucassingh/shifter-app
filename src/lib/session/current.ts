@@ -8,7 +8,7 @@ import type { Apariencia } from "@/lib/api/types";
 import { defineAbilityFor, type Accion, type Sujeto } from "@/lib/permisos";
 import { getCentro } from "@/mocks/db";
 import { resolveSession } from "./resolve";
-import { SESSION_COOKIE } from "./token";
+import { ingresoDe, SESSION_COOKIE } from "./token";
 import type { SessionUser } from "./users";
 
 /** El centro de la sesión, con lo que necesita el panel para vestirse con su marca. */
@@ -27,8 +27,6 @@ export type Session = {
   via: string;
 };
 
-/** Pantalla de ingreso a la que vuelve quien cierra sesión o la pierde. */
-export const loginPathFor = (via: string | undefined) => (via && via !== "nodo" ? `/${via}/ingresar` : "/login");
 
 /**
  * Sesión actual. Lee la cookie, así que solo se llama dentro de un
@@ -36,8 +34,9 @@ export const loginPathFor = (via: string | undefined) => (via && via !== "nodo" 
  */
 export async function getSession(): Promise<Session> {
   await connection();
-  const resolved = resolveSession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!resolved) redirect("/login");
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const resolved = resolveSession(token);
+  if (!resolved) redirect(ingresoDe(token));
 
   const registro = getCentro(resolved.user.centroId);
   return {

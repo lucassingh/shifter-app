@@ -6,7 +6,6 @@ import { defineAbilityFor } from "@/lib/permisos";
 import { normalizeText } from "@/lib/utils";
 import { getCentro, getCentroBySlug, getDb, resetDb } from "@/mocks/db";
 import { patientCode, verifyCredentials, verifyPatientCode } from "./credentials";
-import { loginPathFor } from "./current";
 import { resolveSession } from "./resolve";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, createSessionToken } from "./token";
 import { patientSubject } from "./users";
@@ -129,13 +128,6 @@ export async function patientSignInAction(_prev: SignInState, formData: FormData
 /** El paciente entra solo por la pantalla de ingreso de su centro. */
 function patientCentro(formData: FormData) {
   return loginContext(formData).centro?.id;
-}
-
-export async function signOutAction() {
-  const store = await cookies();
-  const via = resolveSession(store.get(SESSION_COOKIE)?.value)?.via;
-  store.delete(SESSION_COOKIE);
-  return { ok: true, redirectTo: loginPathFor(via) };
 }
 
 /** Ayuda de la demo: vuelve todos los centros a sus datos semilla. Solo el equipo de Nodo Salud. */

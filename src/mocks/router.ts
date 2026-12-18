@@ -1,6 +1,7 @@
 import { defineAbilityFor } from "@/lib/permisos";
 import { readCookie, resolveSession } from "@/lib/session/resolve";
 import { SESSION_COOKIE } from "@/lib/session/token";
+import { catalogoRoutes } from "./catalogo-routes";
 import { centroRoutes } from "./centro-routes";
 import { MOCK_API_PREFIX } from "./constants";
 import { getCentro, getDb } from "./db";
@@ -27,7 +28,7 @@ export { MOCK_API_PREFIX };
  *   MOCK_API_FAILURE_RATE  probabilidad de 0 a 1 de responder 503 (default 0)
  */
 
-const routes: Route[] = [...turneroRoutes, ...centroRoutes, ...plataformaRoutes];
+const routes: Route[] = [...turneroRoutes, ...centroRoutes, ...catalogoRoutes, ...plataformaRoutes];
 
 function simulateLatency() {
   const base = Number(process.env.MOCK_API_DELAY_MS ?? 350);

@@ -80,7 +80,7 @@ function professionalProblem(input: ProfesionalInput | null, db: MockDb) {
   return null;
 }
 
-function slug(value: string) {
+export function slug(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

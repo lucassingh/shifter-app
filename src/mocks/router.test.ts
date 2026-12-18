@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type {
   AppointmentView,
   CentroPlataforma,
+  Insurance,
   Notification,
   Paginated,
   PatientSummary,
   ProfessionalSummary,
+  Specialty,
 } from "@/lib/api/types";
 import { callAs, COMO, postAs } from "@/test/mock-api";
 import { getDb, resetDb } from "./db";
@@ -116,6 +118,81 @@ describe("roles dentro de un centro", () => {
     const ajeno = db.patients.find((item) => !suyos.has(item.id))!;
     expect((await callAs(COMO.bilbao, `/patients/${ajeno.id}`)).status).toBe(404);
     expect((await callAs(COMO.rectaSecretaria, `/patients/${ajeno.id}`)).status).toBe(200);
+  });
+});
+
+describe("catálogo del centro (especialidades y coberturas)", () => {
+  it("la secretaría da de alta, edita y borra una especialidad", async () => {
+    const alta = await postAs<Specialty>(COMO.rectaSecretaria, "/specialties", { name: "Neumonología infantil", area: "pediatria" });
+    expect(alta.status).toBe(201);
+    expect(getDb("recta").specialties.some((item) => item.id === alta.body.id)).toBe(true);
+
+    const edicion = await postAs<Specialty>(COMO.rectaSecretaria, `/specialties/${alta.body.id}`, { name: "Neumonología pediátrica", area: "pediatria" }, "PATCH");
+    expect(edicion.status).toBe(200);
+    expect(edicion.body.name).toBe("Neumonología pediátrica");
+
+    expect((await postAs(COMO.rectaSecretaria, `/specialties/${alta.body.id}`, null, "DELETE")).status).toBe(200);
+    expect(getDb("recta").specialties.some((item) => item.id === alta.body.id)).toBe(false);
+  });
+
+  it("el profesional y el paciente la ven pero no la modifican", async () => {
+    const id = getDb("recta").specialties[0].id;
+    for (const quien of [COMO.bilbao, COMO.francisco]) {
+      expect((await callAs(quien, "/specialties")).status).toBe(200);
+      expect((await postAs(quien, "/specialties", { name: "Otra", area: "adultos" })).status).toBe(403);
+      expect((await postAs(quien, `/specialties/${id}`, { name: "Otra", area: "adultos" }, "PATCH")).status).toBe(403);
+      expect((await postAs(quien, `/specialties/${id}`, null, "DELETE")).status).toBe(403);
+      expect((await postAs(quien, "/insurances", { name: "Otra", kind: "prepaga" })).status).toBe(403);
+    }
+  });
+
+  it("no borra una especialidad que tiene un profesional", async () => {
+    const id = getDb("recta").professionals.find((item) => item.id === "bilbao")!.specialtyIds[0];
+    const { status, body } = await postAs<{ error: { message: string } }>(COMO.rectaSecretaria, `/specialties/${id}`, null, "DELETE");
+    expect(status).toBe(409);
+    expect(body.error.message).toMatch(/Sacala de su ficha/);
+    expect(getDb("recta").specialties.some((item) => item.id === id)).toBe(true);
+  });
+
+  it("rechaza nombres repetidos, también si coinciden con un nombre viejo", async () => {
+    const db = getDb("recta");
+    const especialidad = db.specialties[0];
+    expect((await postAs(COMO.rectaSecretaria, "/specialties", { name: especialidad.name.toUpperCase(), area: especialidad.area })).status).toBe(422);
+
+    const conHistoria = db.insurances.find((item) => item.kind !== "particular" && item.legacyNames.some((old) => old.trim().toUpperCase() !== item.name.toUpperCase()))!;
+    const viejo = conHistoria.legacyNames.find((old) => old.trim().toUpperCase() !== conHistoria.name.toUpperCase())!;
+    const { status, body } = await postAs<{ error: { message: string } }>(COMO.rectaSecretaria, "/insurances", { name: viejo, kind: "prepaga" });
+    expect(status).toBe(422);
+    expect(body.error.message).toContain(conHistoria.name);
+  });
+
+  it("da de alta, edita y borra una cobertura, pero no la particular ni una en uso", async () => {
+    const alta = await postAs<Insurance>(COMO.rectaSecretaria, "/insurances", { name: "Mutual de Prueba", kind: "mutual" });
+    expect(alta.status).toBe(201);
+    expect(alta.body.legacyNames).toEqual([]);
+    expect((await postAs(COMO.rectaSecretaria, `/insurances/${alta.body.id}`, { name: "Mutual de Prueba Córdoba", kind: "mutual" }, "PATCH")).status).toBe(200);
+    expect((await postAs(COMO.rectaSecretaria, `/insurances/${alta.body.id}`, null, "DELETE")).status).toBe(200);
+
+    expect((await postAs(COMO.rectaSecretaria, "/insurances/particular", { name: "Sin cobertura", kind: "mutual" }, "PATCH")).status).toBe(409);
+    expect((await postAs(COMO.rectaSecretaria, "/insurances/particular", null, "DELETE")).status).toBe(409);
+
+    const enUso = getDb("recta").insurances.find((item) => item.kind !== "particular" && item.professionalCount > 0)!;
+    const baja = await postAs<{ error: { message: string } }>(COMO.rectaSecretaria, `/insurances/${enUso.id}`, null, "DELETE");
+    expect(baja.status).toBe(409);
+    expect(baja.body.error.message).toMatch(/^No se puede borrar/);
+  });
+
+  it("lo que carga un centro no aparece ni se toca desde otro", async () => {
+    const alta = await postAs<Specialty>(COMO.rectaSecretaria, "/specialties", { name: "Medicina del sueño", area: "adultos" });
+    const demo = await callAs<Specialty[]>(COMO.demoSecretaria, "/specialties");
+    expect(demo.body.some((item) => item.id === alta.body.id)).toBe(false);
+    expect((await postAs(COMO.demoSecretaria, `/specialties/${alta.body.id}`, null, "DELETE")).status).toBe(404);
+    expect(getDb("recta").specialties.some((item) => item.id === alta.body.id)).toBe(true);
+  });
+
+  it("un centro nuevo arranca con la atención particular", () => {
+    const vacio = getDb("centro-recien-creado");
+    expect(vacio.insurances.map((item) => item.id)).toEqual(["particular"]);
   });
 });
 

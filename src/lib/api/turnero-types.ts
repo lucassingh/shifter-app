@@ -35,6 +35,12 @@ export type Insurance = {
   professionalCount: number;
 };
 
+/** Alta o edición de una especialidad (secretaría). */
+export type SpecialtyInput = { name: string; area: SpecialtyArea };
+
+/** Alta o edición de una cobertura (secretaría). "Particular" es fija del sistema. */
+export type InsuranceInput = { name: string; kind: Exclude<InsuranceKind, "particular"> };
+
 export type BookingMode = "online" | "walk-in";
 
 export type ScheduleBlock = {

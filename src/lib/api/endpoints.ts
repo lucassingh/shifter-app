@@ -14,6 +14,7 @@ import type {
   CreateAppointmentInput,
   CreateAppointmentResult,
   Insurance,
+  InsuranceInput,
   Notification,
   NuevoCentroInput,
   OverviewStats,
@@ -26,6 +27,7 @@ import type {
   ReportData,
   RuleCheck,
   Specialty,
+  SpecialtyInput,
 } from "./types";
 
 const json = (body: unknown, method = "POST"): RequestInit => ({
@@ -44,9 +46,19 @@ export function createApi(request: ApiRequest) {
 
     specialties: {
       list: () => request<Specialty[]>("/specialties"),
+      /** Secretaría: alta, edición y baja (409 si algún profesional la tiene). */
+      create: (input: SpecialtyInput) => request<Specialty>("/specialties", json(input)),
+      update: (id: string, input: SpecialtyInput) =>
+        request<Specialty>(`/specialties/${encodeURIComponent(id)}`, json(input, "PATCH")),
+      remove: (id: string) => request<{ ok: true }>(`/specialties/${encodeURIComponent(id)}`, { method: "DELETE" }),
     },
     insurances: {
       list: (q?: string) => request<Insurance[]>(`/insurances${toQueryString({ q })}`),
+      /** Secretaría: alta, edición y baja (409 si está en uso). */
+      create: (input: InsuranceInput) => request<Insurance>("/insurances", json(input)),
+      update: (id: string, input: InsuranceInput) =>
+        request<Insurance>(`/insurances/${encodeURIComponent(id)}`, json(input, "PATCH")),
+      remove: (id: string) => request<{ ok: true }>(`/insurances/${encodeURIComponent(id)}`, { method: "DELETE" }),
     },
     professionals: {
       list: (query: { q?: string; specialtyId?: string; insuranceId?: string } = {}) =>

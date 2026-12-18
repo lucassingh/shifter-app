@@ -122,7 +122,8 @@ function createCentroDb(seed: CentroSeed | undefined, centroId: string, now: num
     createdAt: now,
     today,
     specialties: [],
-    insurances: [],
+    // Todo centro atiende particular: es la cobertura fija del sistema.
+    insurances: [{ id: "particular", name: "Particular", kind: "particular", legacyNames: [], professionalCount: 0 }],
     professionals: [],
     patients: [],
     appointments: [],

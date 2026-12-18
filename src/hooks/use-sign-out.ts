@@ -1,22 +1,27 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useTransition } from "react";
-import { signOutAction } from "@/lib/session/actions";
+import { useCallback, useState } from "react";
 import { toast } from "@/lib/toast";
 
-/** Cierra la sesión y vuelve a la pantalla de ingreso por la que se entró (la del centro o la de Nodo Salud). */
+/**
+ * Cierra la sesión y vuelve a la pantalla de ingreso por la que se entró (la
+ * del centro o la de Nodo Salud). Recarga la página entera: así no queda nada
+ * del panel anterior (ni sus colores ni sus datos) en memoria.
+ */
 export function useSignOut() {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
-  const handleSignOut = useCallback(() => {
-    startTransition(async () => {
-      const { redirectTo } = await signOutAction();
-      toast.success("Cerraste sesión", { description: "Te esperamos de vuelta." });
-      router.push(redirectTo);
-    });
-  }, [router]);
+  const handleSignOut = useCallback(async () => {
+    setPending(true);
+    try {
+      const response = await fetch("/api/salir", { method: "POST" });
+      const { redirectTo } = (await response.json()) as { redirectTo: string };
+      window.location.assign(redirectTo);
+    } catch {
+      setPending(false);
+      toast.error("No pudimos cerrar la sesión", { description: "Revisá la conexión y probá de nuevo." });
+    }
+  }, []);
 
   return { signOut: handleSignOut, pending };
 }

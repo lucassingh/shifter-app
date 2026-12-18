@@ -127,8 +127,8 @@ export const PERMISOS: Record<Role, Permiso[]> = {
       reglas: [{ accion: ["list", "read", "create", "update", "delete"], sujeto: "Professional" }],
     },
     {
-      texto: "Ver las especialidades y las obras sociales del centro.",
-      reglas: [{ accion: ["list", "read"], sujeto: ["Specialty", "Insurance"] }],
+      texto: "Administrar las especialidades y las obras sociales del centro: alta, edición y baja.",
+      reglas: [{ accion: ["list", "read", "create", "update", "delete"], sujeto: ["Specialty", "Insurance"] }],
     },
     {
       texto: "Administrar los consultorios.",

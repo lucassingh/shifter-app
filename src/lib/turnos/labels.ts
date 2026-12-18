@@ -2,6 +2,8 @@ import type {
   AppointmentKind,
   AppointmentStatus,
   Channel,
+  InsuranceKind,
+  SpecialtyArea,
 } from "@/lib/api/types";
 
 /**
@@ -48,3 +50,20 @@ export const AGENDA_COLORS = [
   "bg-[color-mix(in_oklab,var(--muted-foreground)_14%,transparent)] border-l-muted-foreground",
   "bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] border-l-foreground",
 ] as const;
+
+/** Áreas de especialidades, en el orden en que se muestran. */
+export const SPECIALTY_AREAS: { id: SpecialtyArea; label: string }[] = [
+  { id: "estetica", label: "Dermatología y estética" },
+  { id: "adultos", label: "Clínica y especialidades de adultos" },
+  { id: "pediatria", label: "Pediatría" },
+  { id: "salud-mental", label: "Terapias y salud mental" },
+  { id: "odontologia", label: "Odontología" },
+  { id: "estudios", label: "Estudios y vacunatorio" },
+];
+
+export const INSURANCE_KIND: Record<InsuranceKind, string> = {
+  prepaga: "Prepaga",
+  "obra-social": "Obra social",
+  mutual: "Mutual",
+  particular: "Particular",
+};

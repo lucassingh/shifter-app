@@ -58,3 +58,13 @@ export function verifySessionToken(token: string | undefined, now: number | null
     return null;
   }
 }
+
+/** Pantalla de ingreso de una sesión: la del centro por el que entró, o /login (Nodo Salud). */
+export const loginPathFor = (via: string | undefined) => (via && via !== "nodo" ? `/${via}/ingresar` : "/login");
+
+/**
+ * Ingreso al que vuelve una sesión que ya no sirve (vencida o de un centro
+ * suspendido): se lee el `via` de la cookie firmada sin mirar el vencimiento,
+ * para que la gente de un centro no termine en el ingreso de Nodo Salud.
+ */
+export const ingresoDe = (token: string | undefined) => loginPathFor(verifySessionToken(token, null)?.via);
