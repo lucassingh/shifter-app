@@ -246,24 +246,36 @@ export function Coberturas({ coberturas, totalProfesionales }: { coberturas: Cob
 }
 
 /* -------------------------------------------------------------------------- */
-/* 04 · Cómo sacar turno: cinco paneles que avanzan en horizontal             */
+/* 04 · Cómo sacar turno: tres paneles que avanzan en horizontal              */
 /* -------------------------------------------------------------------------- */
 
 export type PasosDatos = {
-  areas: { id: string; nombre: string; icono: AreaIcono }[];
+  /** Especialidad del ejemplo. */
+  area: { nombre: string; icono: AreaIcono };
+  /** Cobertura con la que atienden todos los profesionales del ejemplo (null si no hay una en común). */
+  cobertura: string | null;
   profesionales: { nombre: string; detalle: string; iniciales: string }[];
-  cobertura: { nombre: string; profesionales: number };
+  /** Cuál de `profesionales` se elige: es el del turno de ejemplo. */
+  elegido: number;
   turno: { profesional: string; especialidad: string; consultorio: string };
   nombreCentro: string;
   isotipo: string;
 };
 
+// Tres pasos: la especialidad y la cobertura son filtros del primero, no pasos aparte.
 const PASOS = [
-  { titulo: "Elegís la especialidad", texto: "Las 16 áreas del centro, de la clínica médica a la odontopediatría." },
-  { titulo: "Elegís al profesional", texto: "Ves dónde atiende, qué coberturas acepta y su honorario particular." },
-  { titulo: "Indicás tu cobertura", texto: "Te mostramos solo lo que corresponde a tu prepaga, obra social o particular." },
-  { titulo: "Elegís día y horario", texto: "Los horarios libres de verdad, sin llamar ni esperar respuesta." },
-  { titulo: "Confirmás por WhatsApp", texto: "Entrás con tu DNI y un código. Te llega la confirmación y el recordatorio." },
+  {
+    titulo: "Elegís al profesional",
+    texto: "Por especialidad o por nombre. Ves dónde atiende, si toma tu cobertura y su honorario particular.",
+  },
+  {
+    titulo: "Elegís día y horario",
+    texto: "Solo aparecen los horarios libres de verdad. Reservás con un toque, sin esperar a que te atiendan el teléfono.",
+  },
+  {
+    titulo: "Confirmás por WhatsApp",
+    texto: "Entrás con tu DNI y un código. La confirmación te llega al instante y el recordatorio, el día antes.",
+  },
 ];
 
 export function ComoFunciona({ sacarTurno, datos }: { sacarTurno: string; datos: PasosDatos }) {
@@ -277,12 +289,16 @@ export function ComoFunciona({ sacarTurno, datos }: { sacarTurno: string; datos:
   const [distancia, setDistancia] = useState(0);
   const recorrido = useMotionValue(0);
 
-  // Cuánto tiene que correrse el carril: su ancho menos la pantalla.
+  // Cuánto tiene que correrse el carril: hasta que el último panel quede
+  // entero, con el mismo aire a la derecha (padding del carril) que a la izquierda.
   useEffect(() => {
     const elemento = carril.current;
     if (!elemento || !horizontal) return;
     const medir = () => {
-      const valor = Math.max(0, elemento.scrollWidth - window.innerWidth);
+      const ultimo = elemento.lastElementChild as HTMLElement | null;
+      const fin = ultimo ? ultimo.offsetLeft + ultimo.offsetWidth : elemento.scrollWidth;
+      const aire = parseFloat(getComputedStyle(elemento).paddingRight) || 0;
+      const valor = Math.max(0, fin + aire - elemento.clientWidth);
       recorrido.set(valor);
       setDistancia(valor);
     };
@@ -305,28 +321,33 @@ export function ComoFunciona({ sacarTurno, datos }: { sacarTurno: string; datos:
     setActivo(Math.min(PASOS.length - 1, Math.max(0, Math.round(valor * (PASOS.length - 1)))));
   });
 
+  const elegido = datos.profesionales[datos.elegido];
   const minis = [
-    <MiniAreas key="1" areas={datos.areas} />,
-    <MiniProfesional key="2" profesionales={datos.profesionales} />,
-    <MiniCobertura key="3" cobertura={datos.cobertura} />,
-    <MiniHorario key="4" />,
-    <MiniWhatsApp key="5" turno={datos.turno} nombreCentro={datos.nombreCentro} isotipo={datos.isotipo} />,
+    <MiniEleccion
+      key="1"
+      area={datos.area}
+      cobertura={datos.cobertura}
+      profesionales={datos.profesionales}
+      elegido={datos.elegido}
+    />,
+    <MiniHorario key="2" profesional={elegido} especialidad={datos.turno.especialidad} />,
+    <MiniWhatsApp key="3" turno={datos.turno} nombreCentro={datos.nombreCentro} isotipo={datos.isotipo} />,
   ];
 
   return (
     <section id="como-funciona" tabIndex={-1} aria-labelledby="como-titulo" className="scroll-mt-16 bg-white outline-none">
       <div
         ref={pista}
-        className={cn("relative", fijar && "lg:h-[420vh]")}
+        className={cn("relative", fijar && "lg:h-[300vh]")}
         style={horizontal && distancia > 0 ? { height: `calc(100vh + ${distancia}px)` } : undefined}
       >
         <div className={cn(fijar && "lg:sticky lg:top-0 lg:flex lg:h-dvh lg:min-h-[680px] lg:flex-col lg:overflow-hidden")}>
           <div className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 md:pt-32 lg:pt-[calc(72px+5vh)]">
-            <Indice numero="04" titulo="Cómo sacar turno" dato="5 pasos" />
+            <Indice numero="04" titulo="Cómo sacar turno" dato="3 pasos · 2 minutos" />
             <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
               <Titular
                 id="como-titulo"
-                lineas={["Cinco pasos,", "en línea recta."]}
+                lineas={["Tres pasos,", <span key="2" className="text-centro">cero llamadas.</span>]}
                 className="font-display text-[clamp(2.4rem,min(5.6vw,9vh),5.25rem)] font-extrabold leading-[0.95] tracking-[-0.05em] text-centro-ink"
               />
               <Link
@@ -379,7 +400,7 @@ export function ComoFunciona({ sacarTurno, datos }: { sacarTurno: string; datos:
             </div>
           )}
 
-          {/* La recta de progreso, con sus cinco paradas. */}
+          {/* La línea de progreso, con una parada por paso. */}
           {fijar && (
             <div aria-hidden className="mx-auto hidden w-full max-w-[1240px] px-8 pb-[5vh] lg:block">
               <div className="relative h-px bg-[#dfeae5]">
@@ -435,49 +456,65 @@ function MiniMarco({ children, className }: { children: React.ReactNode; classNa
   );
 }
 
-function MiniAreas({ areas }: { areas: PasosDatos["areas"] }) {
+function Persona({ persona, activo, chico = false }: { persona: PasosDatos["profesionales"][number]; activo?: boolean; chico?: boolean }) {
   return (
-    <MiniMarco>
-      <p className="px-1 text-[13px] font-semibold text-[#46645b]">¿Qué especialidad?</p>
-      <ul className="mt-3 grid grid-cols-2 gap-2">
-        {areas.map((area, index) => (
-          <li
-            key={area.id}
-            className={cn(
-              "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold leading-tight",
-              index === 0 ? "border-centro bg-centro text-white" : "border-[#e2ece8] text-centro-ink",
-            )}
-          >
-            <AreaIcon icono={area.icono} className="size-4 shrink-0" />
-            <span className="line-clamp-2">{area.nombre}</span>
-          </li>
-        ))}
-      </ul>
-    </MiniMarco>
+    <>
+      <span
+        className={cn(
+          "grid shrink-0 place-items-center rounded-full font-display font-bold",
+          chico ? "size-8 text-[11px]" : "size-9 text-[12px]",
+          activo ? "bg-centro text-white" : "bg-[#eef5f2] text-centro-ink",
+        )}
+      >
+        {persona.iniciales}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-display text-[14px] font-bold text-centro-ink">{persona.nombre}</span>
+        <span className="block truncate text-[12px] text-[#55627a]">{persona.detalle}</span>
+      </span>
+    </>
   );
 }
 
-function MiniProfesional({ profesionales }: { profesionales: PasosDatos["profesionales"] }) {
+/** Paso 1: especialidad, cobertura y profesional en una sola pantalla. */
+function MiniEleccion({
+  area,
+  cobertura,
+  profesionales,
+  elegido,
+}: {
+  area: PasosDatos["area"];
+  cobertura: PasosDatos["cobertura"];
+  profesionales: PasosDatos["profesionales"];
+  elegido: number;
+}) {
   return (
     <MiniMarco>
-      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Clínica médica · {profesionales.length} profesionales</p>
-      <ul className="mt-3 space-y-2">
+      <div className="flex h-11 items-center gap-2.5 rounded-xl border-2 border-centro px-3">
+        <AreaIcon icono={area.icono} className="size-4 shrink-0 text-centro" />
+        <span className="font-display text-[14.5px] font-bold text-centro-ink">{area.nombre}</span>
+        <Search className="ml-auto size-4 text-[#7c948d]" />
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 px-1 text-[12.5px]">
+        <span className="font-semibold text-[#46645b]">Profesionales</span>
+        {cobertura && (
+          <span className="flex items-center gap-1.5 font-semibold text-centro-ink">
+            <Check className="size-3.5 text-centro" strokeWidth={3} />
+            Con {cobertura}
+          </span>
+        )}
+      </div>
+      <ul className="mt-2 space-y-2">
         {profesionales.map((persona, index) => (
           <li
             key={persona.nombre}
             className={cn(
               "flex items-center gap-3 rounded-xl border px-3 py-2.5",
-              index === 1 ? "border-centro bg-centro-tint" : "border-[#e2ece8]",
+              index === elegido ? "border-centro bg-centro-tint" : "border-[#e2ece8]",
             )}
           >
-            <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", index === 1 ? "bg-centro text-white" : "bg-[#eef5f2] text-centro-ink")}>
-              {persona.iniciales}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-display text-[14px] font-bold text-centro-ink">{persona.nombre}</span>
-              <span className="block truncate text-[12px] text-[#55627a]">{persona.detalle}</span>
-            </span>
-            {index === 1 && <Check className="size-4 shrink-0 text-centro" strokeWidth={3} />}
+            <Persona persona={persona} activo={index === elegido} />
+            {index === elegido && <Check className="size-4 shrink-0 text-centro" strokeWidth={3} />}
           </li>
         ))}
       </ul>
@@ -485,28 +522,8 @@ function MiniProfesional({ profesionales }: { profesionales: PasosDatos["profesi
   );
 }
 
-function MiniCobertura({ cobertura }: { cobertura: PasosDatos["cobertura"] }) {
-  return (
-    <MiniMarco>
-      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Tu cobertura</p>
-      <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border-2 border-centro px-3 font-display text-[15px] font-bold text-centro-ink">
-        <Search className="size-4 text-centro" />
-        {cobertura.nombre.slice(0, 3)}
-        <span className="-ml-1.5 h-5 w-[2px] animate-pulse bg-centro" />
-      </div>
-      <ul className="mt-2 space-y-1 text-[13.5px]">
-        <li className="rounded-lg bg-centro-tint px-3 py-2 font-semibold text-centro-ink">{cobertura.nombre}</li>
-        <li className="px-3 py-1.5 text-[#55627a]">Particular</li>
-      </ul>
-      <p className="mt-3 flex items-center gap-2 rounded-xl bg-centro-ink px-3 py-2.5 text-[13px] font-semibold text-white">
-        <Check className="size-4 text-centro-accent" strokeWidth={3} />
-        Atiende con {cobertura.nombre} · {cobertura.profesionales} prof.
-      </p>
-    </MiniMarco>
-  );
-}
-
-function MiniHorario() {
+/** Paso 2: el día y el horario, con el profesional ya elegido arriba. */
+function MiniHorario({ profesional, especialidad }: { profesional?: PasosDatos["profesionales"][number]; especialidad: string }) {
   const dias = [
     { dia: "Lun", numero: 21 },
     { dia: "Mar", numero: 22 },
@@ -517,8 +534,13 @@ function MiniHorario() {
   const horas = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
   return (
     <MiniMarco>
-      <p className="px-1 text-[13px] font-semibold text-[#46645b]">Diciembre</p>
-      <ul className="mt-3 grid grid-cols-5 gap-1.5 text-center">
+      {profesional && (
+        <div className="flex items-center gap-3 border-b border-[#e2ece8] px-1 pb-3">
+          <Persona persona={{ ...profesional, detalle: especialidad }} activo chico />
+        </div>
+      )}
+      <p className="mt-3 px-1 text-[13px] font-semibold text-[#46645b]">Diciembre</p>
+      <ul className="mt-2 grid grid-cols-5 gap-1.5 text-center">
         {dias.map((item) => (
           <li
             key={item.numero}
@@ -549,6 +571,9 @@ function MiniHorario() {
           </li>
         ))}
       </ul>
+      <p className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-centro py-2.5 text-[13px] font-semibold text-white">
+        Reservar martes 22 · 10:30
+      </p>
     </MiniMarco>
   );
 }
@@ -602,18 +627,18 @@ export function WhatsAppConfirmacion({
   return (
     <section aria-labelledby="whatsapp-titulo" className="relative isolate overflow-hidden bg-[#f4f9f7] py-24 md:py-36">
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-        <Indice numero="05" titulo="Confirmación y recordatorio" dato="Por WhatsApp" />
+        <Indice numero="05" titulo="Avisos por WhatsApp" dato="Automáticos" />
         <div className="mt-10 grid items-center gap-14 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
           <div>
             <Titular
               id="whatsapp-titulo"
-              lineas={["Todo llega", "por WhatsApp."]}
-              className="font-display text-[clamp(2.6rem,6.2vw,5.75rem)] font-extrabold leading-[0.95] tracking-[-0.05em] text-centro-ink"
+              lineas={["Confirmado", <span key="2" className="text-centro">y recordado.</span>]}
+              className="font-display text-[clamp(2.6rem,5.6vw,5.25rem)] font-extrabold leading-[0.95] tracking-[-0.05em] text-centro-ink"
             />
             <Reveal delay={0.15}>
               <p className="mt-8 max-w-[48ch] text-[17.5px] leading-relaxed text-[#2f5a4f]">
-                Sin llamar ni esperar a que te contesten. El mensaje sale de {nombreCentro}, con el profesional, el día, la
-                hora y el consultorio. Y el día antes, el recordatorio.
+                Apenas reservás, {nombreCentro} te escribe con el profesional, el día, la hora y el consultorio. Y el día
+                antes te llega el recordatorio, para que no se te pase.
               </p>
               <ul className="mt-8 divide-y divide-[#dfeae5] border-y border-[#dfeae5] text-[16px] text-centro-ink">
                 {["Confirmás o cancelás con un número", "Si cancelás, el horario se libera para otro paciente", "El día del turno te anunciás en recepción, como siempre"].map((item, index) => (
@@ -675,17 +700,7 @@ export function WhatsAppConfirmacion({
 /* Cierre                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function CtaFinal({
-  nombre,
-  direccion,
-  whatsapp,
-  sacarTurno,
-}: {
-  nombre: string;
-  direccion: string;
-  whatsapp: string;
-  sacarTurno: string;
-}) {
+export function CtaFinal({ nombre, direccion, sacarTurno }: { nombre: string; direccion: string; sacarTurno: string }) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useMovimientoReducido();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
@@ -696,13 +711,13 @@ export function CtaFinal({
   return (
     <section ref={ref} aria-labelledby="cta-titulo" className="relative isolate overflow-hidden bg-centro-ink py-28 text-white md:py-40">
       <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(80%_60%_at_80%_0%,rgb(44_196_160/0.28),transparent),radial-gradient(60%_50%_at_0%_100%,rgb(14_122_99/0.6),transparent)]" />
-      {/* Texto gigante de fondo que se desliza con el scroll. */}
+      {/* El nombre del centro, gigante de fondo, se desliza con el scroll. */}
       <motion.p
         aria-hidden
         style={{ x: reduce ? 0 : x }}
-        className="pointer-events-none absolute -bottom-[0.18em] left-0 -z-10 whitespace-nowrap font-display text-[clamp(7rem,20vw,18rem)] font-extrabold leading-none tracking-[-0.06em] text-white/[0.05]"
+        className="pointer-events-none absolute bottom-[-0.18em] left-0 -z-10 whitespace-nowrap font-display text-[clamp(7rem,20vw,18rem)] font-extrabold leading-none tracking-[-0.06em] text-white/[0.05]"
       >
-        de la Recta · de la Recta ·
+        {nombre} · {nombre}
       </motion.p>
 
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
@@ -734,20 +749,6 @@ export function CtaFinal({
             <span className="sr-only">(se abre en Google Maps)</span>
           </a>
         </div>
-        <dl className="mt-20 grid gap-6 border-t border-white/15 pt-8 text-[15px] sm:grid-cols-3">
-          <div>
-            <dt className="text-white/60">Dirección</dt>
-            <dd className="mt-1 font-medium">{direccion}</dd>
-          </div>
-          <div>
-            <dt className="text-white/60">WhatsApp</dt>
-            <dd className="mt-1 font-medium tabular-nums">{whatsapp}</dd>
-          </div>
-          <div>
-            <dt className="text-white/60">Turnos online</dt>
-            <dd className="mt-1 font-medium">Todos los días, a cualquier hora</dd>
-          </div>
-        </dl>
       </div>
     </section>
   );

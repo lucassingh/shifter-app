@@ -14,8 +14,8 @@ const SECCIONES = [
 ];
 
 /**
- * Navbar de Nodo Salud para el portal de un centro: el logo del centro a la
- * izquierda, la firma "con nodo salud" y las acciones del paciente.
+ * Navbar del portal de un centro, en marca blanca: el logo del centro a la
+ * izquierda, las secciones y las acciones del paciente.
  */
 export function PortalNav({
   nombre,
@@ -60,12 +60,6 @@ export function PortalNav({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} alt="" width={163} height={29} className="h-[29px] w-auto sm:h-8" />
         </Link>
-        <span aria-hidden className="hidden h-6 w-px bg-[#e2e8f2] md:block" />
-        <span className="hidden items-center gap-1.5 text-[12px] text-[#66728a] md:flex">
-          con
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/nodo-salud.svg" alt="Nodo Salud" width={103} height={14} className="h-3.5 w-auto" />
-        </span>
 
         <nav aria-label="Secciones" className="ml-auto hidden lg:block">
           <ul className="flex items-center gap-1">

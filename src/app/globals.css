@@ -220,13 +220,12 @@ html [data-sonner-toast][data-styled="true"] [data-cancel] {
   scrollbar-color: var(--color-border-strong) transparent;
 }
 
-/* Loader del portal: no se pinta si ya se vio en la pestaña o con "reducir movimiento".
-   Sin JavaScript, igual se va a los 6 s. */
-.portal-intro {
-  animation: portal-intro-salida 0s linear 6s forwards;
-}
-html[data-intro-vista] .portal-intro {
-  display: none;
+/* Loader del portal. Respaldo por si JavaScript nunca arranca: a los 8 s se va
+   solo. Apenas React toma la página (data-vivo), manda el loader y el respaldo
+   deja de correr, aunque la primera carga tarde (en desarrollo, por ejemplo).
+   Sin JavaScript no se pinta (ver el <noscript> del layout del portal). */
+.portal-intro:not([data-vivo]) {
+  animation: portal-intro-salida 0s linear 8s forwards;
 }
 @keyframes portal-intro-salida {
   to {

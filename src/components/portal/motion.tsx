@@ -137,6 +137,10 @@ export function Indice({
 /**
  * Titular que entra línea por línea detrás de una máscara. Cada elemento de
  * `lineas` es una línea; el texto completo queda en el árbol para lectores.
+ *
+ * Lo que se observa para saber si está en pantalla es el titular entero, no
+ * cada línea: una línea corrida hacia abajo queda tapada por su máscara (más
+ * aún si se parte en dos renglones) y nunca llegaría a "verse".
  */
 export function Titular({
   lineas,
@@ -155,22 +159,29 @@ export function Titular({
   activo?: boolean;
 }) {
   const controlado = activo !== undefined;
+  const Component = motion[Tag];
   return (
-    <Tag id={id} className={className}>
+    <Component
+      id={id}
+      className={className}
+      initial="oculto"
+      {...(controlado
+        ? { animate: activo ? "visible" : "oculto" }
+        : { whileInView: "visible", viewport: { once: true, margin: "-8% 0px" } })}
+    >
       {lineas.map((linea, index) => (
-        <span key={index} className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
+        <span key={index} className="mb-[-0.12em] block overflow-hidden pb-[0.12em]">
           <motion.span
             className="block will-change-transform"
-            initial={{ y: "108%" }}
-            {...(controlado
-              ? { animate: { y: activo ? "0%" : "108%" } }
-              : { whileInView: { y: "0%" }, viewport: { once: true, margin: "-8% 0px" } })}
-            transition={{ duration: 1.05, ease: EASE, delay: delay + index * 0.09 }}
+            variants={{
+              oculto: { y: "108%" },
+              visible: { y: "0%", transition: { duration: 1.05, ease: EASE, delay: delay + index * 0.09 } },
+            }}
           >
             {linea}
           </motion.span>
         </span>
       ))}
-    </Tag>
+    </Component>
   );
 }
